@@ -40,6 +40,7 @@ import { formatMoney } from '@/lib/currency';
 import { getTodayIsoInTimezone, parseIsoDateUtc } from '@/lib/dates';
 import { canSeeNotification, getLocalCollection, isActiveAdmin, localScope, matchesGuest, mayTransitionLocalReservation, ownsHost, sameGuest, type LocalCollections } from '@/lib/local-access';
 import { calculateStayQuote, validateSeasonalRates } from '@/lib/pricing';
+import { listingSubmissionError, reviewSubmissionSchema } from '@/lib/schemas';
 import { type AppOperatingMode, getEnvValidation } from '@/lib/env';
 import { idbGetRecord, idbSetRecord } from '@/lib/indexeddb';
 import { requiresReReviewOnMaterialEdit } from '@/lib/lifecycle';
@@ -335,7 +336,7 @@ interface AppContextValue {
     guestId?: string;
     guestEmail?: string;
     guestName?: string;
-  }) => void;
+  }) => boolean;
   notifications: NotificationItem[];
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
@@ -425,7 +426,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (appMode !== 'demo') return;
     let active = true;
 
+    let generation = 0;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const hydrateLocal = async () => {
+      const currentGeneration = ++generation;
       const [
         savedLoc,
         savedCur,
@@ -480,7 +484,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         readLocalRecordWithMigration<AuditLogEntry[]>(STORAGE_KEYS.auditLog, INITIAL_AUDIT),
       ]);
 
-      if (!active) return;
+      if (!active || currentGeneration !== generation) return;
 
       setLocaleState(savedLoc);
       setCurrencyState(savedCur);
@@ -515,8 +519,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
 
     void hydrateLocal();
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage || (event.key !== null && !Object.values(STORAGE_KEYS).some(key => event.key === key || event.key === key + ':current'))) return;
+      generation++;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void hydrateLocal(); }, 60);
+    };
+    window.addEventListener('storage', onStorage);
     return () => {
       active = false;
+      clearTimeout(refreshTimer);
+      window.removeEventListener('storage', onStorage);
     };
   }, [appMode]);
 
@@ -1268,6 +1281,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : platformSettings.requireListingApproval
           ? 'pending_review'
           : 'published';
+      if (properties.some(p => p.id === newProp.id || p.slug === newProp.slug)) { pushToast('This listing already exists.', 'error'); return false; }
+      if (nextStatus !== 'draft') { const error = listingSubmissionError(newProp); if (error) { pushToast(error, 'error'); return false; } }
       const propToStore: Property = {
         ...newProp,
         status: nextStatus,
@@ -1309,7 +1324,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     },
-    [addAuditEntry, appMode, hosts, platformSettings.requireListingApproval, pushNotification, pushToast, user]
+    [addAuditEntry, appMode, hosts, platformSettings.requireListingApproval, properties, pushNotification, pushToast, user]
   );
 
   const updatePropertyOverride = useCallback(
@@ -1329,6 +1344,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      if (patch.status === 'pending_review' && !actorIsAdmin && target.status === 'draft') { const error = listingSubmissionError(target); if (error) { pushToast(error, 'error'); return; } }
       let resolvedPatch: PropertyOverride = { ...patch };
       let triggeredReReview = false;
 
@@ -1565,6 +1581,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (appMode !== 'demo') {
         return { ok: false, error: 'Review persistence requires database connection.' };
       }
+      if (!reviewSubmissionSchema.safeParse(params).success) return { ok: false, error: 'Enter a valid rating, location and review.' };
       const res = reservations.find((r) => r.id === params.reservationId);
       if (!res || res.propertyId !== params.propertyId || !matchesGuest(res, user) || !Number.isInteger(params.rating) || params.rating < 1 || params.rating > 5 || params.comment.trim().length < 15) {
         return { ok: false, error: 'Matching completed stay not found.' };
@@ -1587,6 +1604,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         comment: params.comment.trim(),
       };
       setReviews((prev) => {
+        if (prev.some(r => r.reservationId === newReview.reservationId)) return prev;
         const next = [newReview, ...prev];
         persistLocalRecord(STORAGE_KEYS.reviews, next);
         return next;
@@ -1672,21 +1690,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }) => {
       if (appMode !== 'demo') {
         pushToast('Connected messaging inbox is planned for Phase 2B.', 'info');
-        return;
+        return false;
       }
       if (!user || user.status === 'suspended' || !params.text.trim() || params.text.trim().length > 1000) {
         pushToast('Sign in and enter a message of up to 1000 characters.', 'error');
-        return;
+        return false;
       }
       const targetHost = hosts.find((h) => h.id === params.hostId && h.status !== 'suspended');
       const targetProperty = properties.find((p) => p.id === params.propertyId);
-      if (!targetHost || (targetProperty ? targetProperty.hostId !== params.hostId : params.propertyId !== 'host-' + params.hostId)) return;
-      if (params.sender === 'host' && !ownsHost(user, params.hostId)) return;
-      if (params.sender === 'guest' && (ownsHost(user, params.hostId) || (targetProperty && targetProperty.status !== 'published'))) return;
+      if (!targetHost || (targetProperty ? targetProperty.hostId !== params.hostId : params.propertyId !== 'host-' + params.hostId)) return false;
+      if (params.sender === 'host' && !ownsHost(user, params.hostId)) return false;
+      if (params.sender === 'guest' && (ownsHost(user, params.hostId) || (targetProperty && targetProperty.status !== 'published'))) return false;
       const resolvedGuestName = params.sender === 'guest' ? user.name : params.guestName ?? 'Traveler';
       const resolvedGuestId = params.sender === 'guest' ? user.id : params.guestId;
       const resolvedGuestEmail = params.sender === 'guest' ? user.email : params.guestEmail;
-      if (params.sender === 'host' && !threads.some((th) => th.hostId === params.hostId && th.propertyId === params.propertyId && sameGuest(th, { guestId: resolvedGuestId, guestEmail: resolvedGuestEmail }))) return;
+      if (params.sender === 'host' && !threads.some((th) => th.hostId === params.hostId && th.propertyId === params.propertyId && sameGuest(th, { guestId: resolvedGuestId, guestEmail: resolvedGuestEmail }))) return false;
       const now = new Date().toISOString();
 
       setThreads((prev) => {
@@ -1697,9 +1715,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             sameGuest(th, { guestId: resolvedGuestId, guestEmail: resolvedGuestEmail })
         );
         const msg = {
-          id: `msg-${Date.now()}`,
+          id: 'msg-' + crypto.randomUUID(),
           sender: params.sender,
-          senderName: params.sender === 'host' ? params.hostName : resolvedGuestName,
+          senderName: params.sender === 'host' ? targetHost.name : resolvedGuestName,
           text: params.text.trim(),
           sentAt: now,
         };
@@ -1713,11 +1731,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         } else {
           next = [
             {
-              id: `thread-${Date.now()}`,
+              id: 'thread-' + crypto.randomUUID(),
               propertyId: params.propertyId,
-              propertyTitle: params.propertyTitle,
+              propertyTitle: targetProperty?.title ?? targetHost.name,
               hostId: params.hostId,
-              hostName: params.hostName,
+              hostName: targetHost.name,
               guestId: resolvedGuestId,
               guestEmail: resolvedGuestEmail,
               guestName: resolvedGuestName,
@@ -1752,6 +1770,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       pushToast('Message sent', 'success');
+      return true;
     },
     [appMode, hosts, properties, pushNotification, pushToast, threads, user]
   );

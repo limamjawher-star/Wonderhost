@@ -20,7 +20,8 @@ import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
 import { movePhoto, removePhotoAt, setCoverPhoto } from '@/lib/photos';
 import { localScope } from '@/lib/local-access';
 import { validateSeasonalRates } from '@/lib/pricing';
-import { onboardingStepSchemas } from '@/lib/schemas';
+import { getTodayIsoInTimezone } from '@/lib/dates';
+import { isListingPhoto, onboardingStepSchemas } from '@/lib/schemas';
 import { readStorage, removeStorage, STORAGE_KEYS, writeStorage } from '@/lib/storage';
 
 const TOTAL_STEPS = 11;
@@ -102,6 +103,7 @@ export default function HostOnboardingPage() {
     hydrated,
     appMode,
     platformSettings,
+    publishedProperties,
     user,
     pushToast,
   } = useApp();
@@ -132,7 +134,7 @@ export default function HostOnboardingPage() {
   const updateDraft = (patch: Partial<OnboardingDraft>) => {
     setDraft((prev) => {
       const next = { ...prev, ...patch };
-      writeStorage(draftKey, next);
+      if (!writeStorage(draftKey, next)) setPhotoError('Device storage is full; reduce photo sizes before continuing.');
       return next;
     });
     setError('');
@@ -166,7 +168,7 @@ export default function HostOnboardingPage() {
   };
 
   const handleNext = () => {
-    if (!validateCurrentStep()) return;
+    if (uploadingPhoto || !validateCurrentStep()) return;
     if (draft.step < TOTAL_STEPS) {
       updateDraft({ step: draft.step + 1 });
     }
@@ -184,22 +186,24 @@ export default function HostOnboardingPage() {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
-    const id = `prop-host-${Date.now()}`;
+    const id = 'prop-host-' + crypto.randomUUID();
+    const nearby = publishedProperties.find(p => p.city.toLowerCase() === draft.city.trim().toLowerCase() && p.country.toLowerCase() === draft.country.trim().toLowerCase());
     const targetStatus: Property['status'] =
       statusOverride ??
       (platformSettings.requireListingApproval ? 'pending_review' : 'published');
 
     return {
       id,
-      slug: `${slugBase || 'stay'}-${Date.now().toString().slice(-4)}`,
+      slug: `${slugBase || 'stay'}-${id.slice(-12)}`,
       title: draft.title.trim() || 'Untitled stay',
       category: draft.category,
       city: draft.city.trim(),
       region: draft.region.trim(),
       country: draft.country.trim(),
       timezone: draft.timezone.trim(),
-      lat: 36.78,
-      lng: 8.69,
+      lat: nearby?.lat ?? 0,
+      lng: nearby?.lng ?? 0,
+      mapLocationKnown: Boolean(nearby),
       baseNightlyMinor: Math.round(draft.nightlyUsd * 100),
       cleaningFeeMinor: Math.round(draft.cleaningFeeUsd * 100),
       currencyCode: 'USD',
@@ -234,6 +238,7 @@ export default function HostOnboardingPage() {
   };
 
   const handleSaveDraft = () => {
+    if (uploadingPhoto) return;
     if (!draft.title.trim() || draft.title.trim().length < 5) {
       setError('Enter a property title (at least 5 characters) before saving a draft.');
       return;
@@ -247,6 +252,7 @@ export default function HostOnboardingPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingPhoto) return;
     for (let step = 1; step <= TOTAL_STEPS; step++) {
       if (!validateCurrentStep(step)) { setDraft((prev) => ({ ...prev, step })); return; }
     }
@@ -299,14 +305,14 @@ export default function HostOnboardingPage() {
               >
                 Review in Admin
               </Link>
-            ) : (
+            ) : submittedProp.status === 'published' ? (
               <Link
                 href={`/stays/${submittedProp.slug}`}
                 className="px-6 py-2.5 rounded-full border border-wh-border text-wh-navy text-sm font-semibold"
               >
                 View listing
               </Link>
-            )}
+            ) : null}
           </div>
         </div>
       </div>
@@ -532,7 +538,7 @@ export default function HostOnboardingPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (!photoUrlInput.trim()) return;
+                  if (!isListingPhoto(photoUrlInput.trim()) || draft.photos.length >= 20) { setPhotoError('Enter a valid image URL; maximum 20 photos.'); return; }
                   updateDraft({ photos: [...draft.photos, photoUrlInput.trim()] });
                   setPhotoUrlInput('');
                 }}
@@ -549,11 +555,12 @@ export default function HostOnboardingPage() {
                 <span>{uploadingPhoto ? 'Processing photo...' : 'Upload local photo'}</span>
                 <input
                   type="file"
+                  disabled={uploadingPhoto}
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (!file) return;
+                    if (!file || uploadingPhoto || draft.photos.length >= 20) return;
                     setPhotoError('');
                     setUploadingPhoto(true);
                     const res = await processAndStoreLocalPhoto(file, 'property');
@@ -567,7 +574,7 @@ export default function HostOnboardingPage() {
                   }}
                 />
               </label>
-              <span className="text-[11px] text-wh-muted">JPEG, PNG, or WebP up to 10 MB</span>
+              <span className="text-[11px] text-wh-muted">JPEG, PNG, or WebP up to 5 MB</span>
             </div>
 
             {photoError && (
@@ -844,7 +851,7 @@ export default function HostOnboardingPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!newBlockDate) return;
+                    if (!newBlockDate || newBlockDate < getTodayIsoInTimezone(draft.timezone)) { setError('Choose today or a future date.'); return; }
                     updateDraft({
                       blockedInitialDates: Array.from(
                         new Set([...draft.blockedInitialDates, newBlockDate])

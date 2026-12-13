@@ -36,6 +36,7 @@ import type {
 import { useApp } from '@/i18n/context';
 import { eachNight, getTodayIsoInTimezone } from '@/lib/dates';
 import { mayTransitionLocalReservation } from '@/lib/local-access';
+import { listingSubmissionError } from '@/lib/schemas';
 import { convertMinorUnits } from '@/lib/currency';
 import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
 import { movePhoto, removePhotoAt, setCoverPhoto } from '@/lib/photos';
@@ -584,6 +585,8 @@ export default function HostDashboardPage() {
                             <button
                               type="button"
                               onClick={() => {
+                                const error = p.status === 'draft' ? listingSubmissionError(p) : null;
+                                if (error) { pushToast(error, 'error'); return; }
                                 updatePropertyOverride(
                                   p.id,
                                   { status: 'pending_review', moderationNote: undefined },
@@ -1194,7 +1197,7 @@ export default function HostDashboardPage() {
                           onSubmit={(e) => {
                             e.preventDefault();
                             if (!draftReply.trim()) return;
-                            sendMessage({
+                            if (!sendMessage({
                               propertyId: th.propertyId,
                               propertyTitle: th.propertyTitle,
                               hostId: th.hostId,
@@ -1204,7 +1207,7 @@ export default function HostDashboardPage() {
                               guestId: th.guestId,
                               guestEmail: th.guestEmail,
                               guestName: th.guestName,
-                            });
+                            })) return;
                             setReplyDrafts((prev) => ({ ...prev, [th.id]: '' }));
                           }}
                           className="flex gap-2"
@@ -1215,6 +1218,7 @@ export default function HostDashboardPage() {
                             onChange={(e) =>
                               setReplyDrafts((prev) => ({ ...prev, [th.id]: e.target.value }))
                             }
+                            maxLength={1000}
                             placeholder="Reply as host..."
                             className="flex-1 px-3.5 py-2 rounded-full border border-wh-border text-xs"
                           />

@@ -25,7 +25,7 @@ export function PropertyMap({ properties, heightClass = 'h-[520px]' }: PropertyM
       mapRef.current = null;
     }
 
-    const first = properties.find(p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180);
+    const first = properties.find(p => p.mapLocationKnown !== false && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180);
     const center: [number, number] = first ? [first.lat, first.lng] : [36.7785, 8.6869];
 
     const map = L.map(containerRef.current, {
@@ -43,7 +43,7 @@ export function PropertyMap({ properties, heightClass = 'h-[520px]' }: PropertyM
     const bounds: [number, number][] = [];
 
     for (const p of properties) {
-      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng) || Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180) continue;
+      if (p.mapLocationKnown === false || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180) continue;
       bounds.push([p.lat, p.lng]);
       const priceStr = formatPrice(getEffectiveNightlyMinor(p), p.currencyCode);
       const icon = L.divIcon({

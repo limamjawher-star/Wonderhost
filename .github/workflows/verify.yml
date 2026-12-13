@@ -48,3 +48,4 @@ jobs:
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-local-browser.mjs
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-pwa.mjs
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-discovery.mjs
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-final-local.mjs
