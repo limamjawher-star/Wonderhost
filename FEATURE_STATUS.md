@@ -42,3 +42,5 @@ Adds install metadata, branded PNG icons and an offline fallback that caches no 
 ### Certification and repository cleanup
 
 The unused Gemini SDK and Firebase CLI dependencies were removed; the lock graph was pruned with its remaining pinned resolutions preserved. Six byte-identical image copies under src/assets/images were removed, leaving all public photographs unchanged. CI checks references, frozen installation and the real standalone production server. Offline testing now interrupts actual transport and checks the service-worker response. Certification is limited to the executed suites; no claim of production multi-user security or real-device install.
+
+Discovery hardening: sanitized query enums and counts, accent-insensitive destination matching, direct interval availability checks, invalid date rejection, and text-only Leaflet popup content. The discovery browser suite checks filters, map, localization, currency persistence and mobile overflow, and records a local navigation/resource timing snapshot (not field Core Web Vitals).

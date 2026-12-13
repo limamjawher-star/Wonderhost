@@ -47,3 +47,4 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/reservations)" = 503
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-local-browser.mjs
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-pwa.mjs
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-discovery.mjs
