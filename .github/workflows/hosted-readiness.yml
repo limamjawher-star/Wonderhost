@@ -1,0 +1,45 @@
+name: WonderHost hosted readiness
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/hosted-readiness.yml'
+      - 'netlify.toml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate production build settings without exposing values
+        run: |
+          python - <<'PY'
+          import tomllib
+          with open('netlify.toml','rb') as f: config=tomllib.load(f)
+          env=config['context']['production']['environment']
+          assert env['NEXT_PUBLIC_APP_MODE']=='connected'
+          assert env['NEXT_PUBLIC_SUPABASE_URL']=='https://czeogsdqtofndmaclobt.supabase.co'
+          assert env['NEXT_PUBLIC_SITE_URL']=='https://wonderhost.netlify.app'
+          assert env['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'].startswith('sb_publishable_')
+          print('PASS: production build configuration')
+          PY
+      - name: Verify public Netlify deployment without modifying data
+        if: github.event_name != 'pull_request'
+        run: |
+          set -eu
+          base=https://wonderhost.netlify.app
+          for path in / /search /auth/signin /api/health /robots.txt /manifest.webmanifest; do
+            code=$(curl --silent --show-error --location --max-time 25 --retry 1 -o /tmp/wh-response -w '%{http_code}' "$base$path") || code=000
+            echo "HTTP $code $path"
+            if [ "$path" = /api/health ]; then
+              jq -c '{status,mode,supabaseConfigured,paymentsActive}' /tmp/wh-response || true
+            fi
+          done
+          for path in /account /host/dashboard /admin; do
+            curl -sS --max-time 20 -o /dev/null -w "HTTP %{http_code} $path redirect=%{redirect_url}\n" "$base$path"
+          done
+          curl -fsS --max-time 20 "$base/api/health" | jq -e '.status=="ok" and .mode=="connected" and .supabaseConfigured==true and .paymentsActive==false'

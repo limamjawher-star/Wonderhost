@@ -1,0 +1,10 @@
+# Public build-time settings only. Never add server secrets to this file.
+[build]
+  command = "bun run build"
+  publish = ".next"
+
+[context.production.environment]
+  NEXT_PUBLIC_APP_MODE = "connected"
+  NEXT_PUBLIC_SITE_URL = "https://wonderhost.netlify.app"
+  NEXT_PUBLIC_SUPABASE_URL = "https://czeogsdqtofndmaclobt.supabase.co"
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cym0A7i0U2g9ERR0W1wuzA_QL4auC_s"
