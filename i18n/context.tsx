@@ -555,9 +555,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setConnectedError(env.configError ?? 'Connected credentials are not configured.');
-      setHydrated(true);
-      return () => { active = false; };
+      timer=setTimeout(()=>{if(active){setConnectedError(env.configError ?? 'Connected credentials are not configured.');setHydrated(true);}},0);
+      return () => { active = false;clearTimeout(timer); };
     }
 
     const loadSession = async (expectedGeneration: number) => {
@@ -624,8 +623,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{
       if(active && event!=='TOKEN_REFRESHED') schedule();
     });
-    schedule();
-    return ()=>{active=false;generation++;clearTimeout(timer);subscription.unsubscribe();connectedSession.current=null;};
+    const initialTimer=setTimeout(schedule,0);
+    return ()=>{clearTimeout(initialTimer);active=false;generation++;clearTimeout(timer);subscription.unsubscribe();connectedSession.current=null;};
   }, [appMode, env.configError]);
 
   useEffect(() => {
