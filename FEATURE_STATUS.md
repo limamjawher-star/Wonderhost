@@ -34,3 +34,7 @@ Account-scoped saved items and recent views; local actor checks for hosting, mod
 ### Interactive browser verification
 
 The production verification pipeline now includes a Chromium local workflow covering account switching, saved items, reservation creation/host acceptance/traveler cancellation, admin approval and mobile search overflow. Results are recorded in GitHub Actions. This is not a live multi-user security test or exhaustive certification of every UI control.
+
+### Performance, PWA and SEO foundation
+
+Adds install metadata, branded PNG icons and an offline fallback that caches no account or reservation responses. Search indexing remains intentionally disabled and the sitemap contains no fictional offers. Filters load on demand, image preloads are reduced and responsive image sizes improved; expired offers are excluded from discovery. PWA browser and SEO checks are included in CI; actual device installation and real-world performance remain to be measured. No hosting, database, billing or new runtime dependency activated.

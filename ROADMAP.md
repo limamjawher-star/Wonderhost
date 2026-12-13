@@ -26,3 +26,8 @@
 - Advanced reservation/pricing and host management; traveler experience, responsive UX, performance and accessibility; complete functional certification.
 - Hosted Supabase connection and security testing after local completion.
 - Transactional email, iCal sync, live FX and compliant payments/payouts only when authorized.
+
+## Performance, PWA and SEO foundation
+- Install metadata and static offline fallback; network-only navigation with no private data caching.
+- On-demand filters, reduced image preloading and responsive image sizes; prevent indexing sample catalog.
+- Verify with production build, existing browser workflows and targeted PWA checks. Real-device install, advanced offline functionality and performance measurements are separate certification steps.

@@ -24,6 +24,7 @@ import { useApp } from '@/i18n/context';
 import { PropertyCard } from './PropertyCard';
 import { SearchBar } from './SearchBar';
 import { StayImage } from './StayImage';
+import { activeOfferDiscount } from '@/lib/pricing';
 
 function CategoryIcon({ category }: { category: PropertyCategory }) {
   const cls = 'w-5 h-5 text-wh-navy';
@@ -89,7 +90,7 @@ function StayRowSection({
           <PropertyCard
             key={prop.id}
             property={prop}
-            priority={priorityFirstRow && idx < 4}
+            priority={priorityFirstRow && idx === 0}
           />
         ))}
       </div>
@@ -155,7 +156,7 @@ export function HomeClient() {
   );
 
   const lastMinute = useMemo(
-    () => publishedProperties.filter((p) => Boolean(p.specialOffer)).slice(0, 4),
+    () => publishedProperties.filter((p) => activeOfferDiscount(p) > 0).slice(0, 4),
     [publishedProperties]
   );
 

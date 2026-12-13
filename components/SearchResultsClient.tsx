@@ -17,7 +17,7 @@ import {
   type FilterState,
   type SortOption,
 } from '@/lib/filters';
-import { FiltersModal } from './FiltersModal';
+const FiltersModal = dynamic(() => import('./FiltersModal').then((mod) => mod.FiltersModal), { ssr: false });
 import { PropertyCard } from './PropertyCard';
 import { SearchBar, type SearchBarValues } from './SearchBar';
 
@@ -328,7 +328,7 @@ export function SearchResultsClient() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
             {visibleStays.map((prop, idx) => (
-              <PropertyCard key={prop.id} property={prop} priority={idx < 4} />
+              <PropertyCard key={prop.id} property={prop} priority={idx === 0} />
             ))}
           </div>
         )}
@@ -355,12 +355,12 @@ export function SearchResultsClient() {
         )}
       </div>
 
-      <FiltersModal
+      {filtersOpen && <FiltersModal
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         filters={filters}
         onApply={updateFilters}
-      />
+      />}
     </div>
   );
 }

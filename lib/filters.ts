@@ -8,7 +8,7 @@ import type {
 } from '@/data/types';
 import { diffNights, getTodayIsoInTimezone, hasBlockedOverlap, MAX_STAY_NIGHTS } from './dates';
 import { convertMinorUnits } from './currency';
-import { getEffectiveNightlyMinor } from './pricing';
+import { activeOfferDiscount, getEffectiveNightlyMinor } from './pricing';
 
 export type SortOption =
   | 'recommended'
@@ -148,7 +148,7 @@ export function filterProperties(
     }
 
     if (filters.category !== 'all' && p.category !== filters.category) return false;
-    if (filters.experience && !p.experienceTags.includes(filters.experience)) return false;
+    if (filters.experience === 'last_minute' ? activeOfferDiscount(p) <= 0 : filters.experience && !p.experienceTags.includes(filters.experience)) return false;
     if (filters.selectOnly && !p.selected) return false;
 
     const effectiveUsd = convertMinorUnits(getEffectiveNightlyMinor(p), p.currencyCode, 'USD') / 100;
