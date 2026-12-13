@@ -77,12 +77,20 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       return { ok: false, code: pricingRes.error.code ?? 'PRICING_QUERY_FAILED', error: pricingRes.error.message };
     }
 
+    if (imagesRes.error) {
+      return { ok: false, code: imagesRes.error.code ?? 'IMAGES_QUERY_FAILED', error: imagesRes.error.message };
+    }
+
     const pricingMap = new Map((pricingRes.data ?? []).map((pr) => [pr.property_id, pr]));
     const imageMap = new Map<string, string[]>();
     for (const img of imagesRes.data ?? []) {
       const list = imageMap.get(img.property_id) ?? [];
       if (img.public_url) list.push(img.public_url);
       imageMap.set(img.property_id, list);
+    }
+
+    if ((data ?? []).some(row => !pricingMap.has(row.id) || !Number.isSafeInteger(pricingMap.get(row.id)?.base_nightly_minor) || (pricingMap.get(row.id)?.base_nightly_minor ?? 0) <= 0)) {
+      return { ok: false, code: 'LISTING_PRICING_INCOMPLETE', error: 'Published listing pricing is incomplete.' };
     }
 
     const mapped: Property[] = (data ?? []).map((row) => {
@@ -156,9 +164,16 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         : Promise.resolve({ data: [], error: null }),
     ]);
 
+    if (breakdownsRes.error || propsRes.error) {
+      const failure = breakdownsRes.error ?? propsRes.error;
+      return { ok: false, code: failure?.code ?? 'RESERVATION_DETAILS_FAILED', error: failure?.message ?? 'Unable to load reservation details.' };
+    }
     const bdMap = new Map((breakdownsRes.data ?? []).map((b) => [b.reservation_id, b]));
     const propMap = new Map((propsRes.data ?? []).map((p) => [p.id, p]));
 
+    if ((data ?? []).some(row => !bdMap.has(row.id))) {
+      return { ok: false, code: 'RESERVATION_PRICE_INCOMPLETE', error: 'Reservation price details are incomplete.' };
+    }
     const mapped: Reservation[] = (data ?? []).map((row) => {
       const bd = bdMap.get(row.id);
       const prop = propMap.get(row.property_id);
@@ -167,6 +182,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         propertyId: row.property_id,
         propertySlug: prop?.slug ?? row.property_id,
         propertyTitle: prop?.title ?? 'Property',
+        guestId: row.guest_user_id,
         guestName: '',
         guestEmail: '',
         hostId: row.host_id,
@@ -230,6 +246,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         propertyId: data.property_id,
         propertySlug: data.property_id,
         propertyTitle: 'Property',
+        guestId: data.guest_user_id,
         guestName: input.guestName,
         guestEmail: input.guestEmail,
         hostId: data.host_id,

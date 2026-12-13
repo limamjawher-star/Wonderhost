@@ -268,3 +268,20 @@ test('hosted Supabase RLS and concurrency integration suite', (t) => {
   }
   assert.ok(process.env.SUPABASE_TEST_URL);
 });
+
+
+test('connected repository rejects failed related queries and retains authoritative guest identity', async () => {
+  const { SupabaseMarketplaceRepository } = await import('./repositories/supabase-repository');
+  type Client = ConstructorParameters<typeof SupabaseMarketplaceRepository>[0];
+  const row = {id:'r1',property_id:'p1',guest_user_id:'guest-1',host_id:'h1',check_in:'2027-03-01',check_out:'2027-03-04',adults:2,children:0,infants:0,currency_code:'USD',total_minor:33000,status:'confirmed',message_to_host:null,created_at:'2026-12-01'};
+  const breakdown = {reservation_id:'r1',nights:3,nightly_rate_minor:10000,discount_minor:0,cleaning_fee_minor:0,taxes_minor:0,service_fee_minor:3000};
+  const results: Record<string,{data:unknown;error:{code:string;message:string}|null}> = {reservations:{data:[row],error:null},reservation_price_breakdowns:{data:[breakdown],error:null},properties:{data:[{id:'p1',slug:'stay',title:'Stay'}],error:null}};
+  const client = {from(table:string){const query={select:()=>query,eq:()=>query,in:()=>query,order:()=>Promise.resolve(results[table]),then:(resolve:(value:unknown)=>unknown)=>Promise.resolve(results[table]).then(resolve)};return query;}} as unknown as Client;
+  const repo = new SupabaseMarketplaceRepository(client);
+  const good=await repo.listUserReservations('guest-1');
+  assert.equal(good.ok,true); if(good.ok) assert.equal(good.data[0].guestId,'guest-1');
+  results.reservation_price_breakdowns={data:null,error:{code:'DENIED',message:'Denied'}};
+  const denied=await repo.listUserReservations('guest-1'); assert.equal(denied.ok,false);
+  results.reservation_price_breakdowns={data:[],error:null};
+  const incomplete=await repo.listUserReservations('guest-1'); assert.equal(incomplete.ok,false); if(!incomplete.ok) assert.equal(incomplete.code,'RESERVATION_PRICE_INCOMPLETE');
+});
