@@ -21,7 +21,7 @@ try {
  await page.getByRole('heading',{name:'Location',exact:true}).waitFor();
  await page.getByLabel('Property local timezone').fill('Invalid/Timezone');
  await next();
- await page.getByRole('alert').waitFor();
+ await page.getByRole('alert').filter({hasText:'Enter a valid IANA timezone.'}).waitFor();
  await page.getByLabel('Property local timezone').fill('Africa/Tunis');
  await next();
  await page.getByPlaceholder('Pine Crest Stone Villa').fill(title);
