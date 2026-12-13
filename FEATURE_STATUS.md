@@ -54,3 +54,5 @@ Hosted migrations harden RLS, conversations, reviews, inventory and indexes. Con
 Connected host profile activation and owner-scoped profile edits use the verified hosted RPC and restricted column grants. Host listing creation and booking remain gated; no production activation or hosted browser validation claimed.
 
 Connected operational integration branch: catalog/owner inventory queries, private signed photo URLs, uploads with orphan cleanup, atomic listing submission, host edits, moderation, date blocks, booking transitions, inbox and reviews use Supabase. Real authenticated browser and actual storage object testing remain release gates. Existing local UI retained; no paid service activation.
+
+A separate disposable connected CI stack and four-browser verification script are added; results must be checked before declaring connected UI certification. Platform-neutral Docker standalone deployment configuration added; no live deployment or commercial launch.
