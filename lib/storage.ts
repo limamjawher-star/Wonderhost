@@ -33,6 +33,7 @@ export function removeStorage(key: string): void {
 export const STORAGE_KEYS = {
   locale: 'wh_locale_v1',
   currency: 'wh_currency_v1',
+  localCollections: 'wh_local_collections_v2',
   favorites: 'wh_favorites_v1',
   savedSearches: 'wh_saved_searches_v1',
   recentlyViewed: 'wh_recently_viewed_v1',
