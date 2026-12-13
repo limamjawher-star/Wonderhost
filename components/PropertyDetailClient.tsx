@@ -344,7 +344,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
         };
         addDemoReservation(persisted);
         setConfirmedReservation(persisted);
-        pushToast(t(appMode === 'connected' ? 'connectedBookingTitle' : 'bookingConfirmedTitle'), 'success');
+        pushToast(t('connectedBookingTitle'), 'success');
       } catch {
         setFormError('Network error submitting reservation request.');
       } finally { setBookingBusy(false); }
@@ -381,7 +381,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
 
     if (!addDemoReservation(newRes)) { setFormError('Unable to save reservation. Refresh availability or check your account.'); return; }
     setConfirmedReservation(newRes);
-    pushToast(t(appMode === 'connected' ? 'connectedBookingTitle' : 'bookingConfirmedTitle'), 'success');
+    pushToast(t('bookingConfirmedTitle'), 'success');
   };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
