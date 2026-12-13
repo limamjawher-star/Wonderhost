@@ -26,3 +26,7 @@ The saved repository includes local registration, seasonal rates, local review e
 ### Local persistence hardening
 
 IndexedDB operations now close their connections and report write success only after transaction completion. Photo processing rejects unreadable images and storage failures instead of silently reporting success. The verification workflow includes a production-server HTTP smoke test. This check does not replace interactive browser testing or cross-device security certification.
+
+### Local marketplace workflow consolidation
+
+Account-scoped saved items and recent views; local actor checks for hosting, moderation, reservations and conversations; pending requests no longer consume inventory; seasonal validation, expiring offers, currency-aware host reports and all-step onboarding validation implemented. Local browser storage is not a security boundary. No hosted service enabled. Interactive workflows and cross-tab concurrency require further certification.

@@ -20,6 +20,7 @@ import {
 import { CURRENCY_LIST } from '@/config/platform';
 import type { CurrencyCode, Locale, Reservation } from '@/data/types';
 import { SEED_USERS, useApp } from '@/i18n/context';
+import { matchesGuest } from '@/lib/local-access';
 import { isReservationEligibleForReview } from '@/lib/reservations';
 import { reviewSubmissionSchema } from '@/lib/schemas';
 
@@ -93,22 +94,12 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
   const userReservations = useMemo(() => {
     if (!user) return [];
     if (appMode === 'connected') return reservations;
-    return reservations.filter(
-      (r) =>
-        r.guestId === user.id ||
-        r.guestEmail.toLowerCase() === user.email.toLowerCase() ||
-        (user.id === 'user-traveler-1' && r.guestEmail.toLowerCase().includes('amira'))
-    );
+    return reservations.filter((r) => matchesGuest(r, user));
   }, [appMode, reservations, user]);
 
   const userThreads = useMemo(() => {
     if (!user) return [];
-    return threads.filter(
-      (th) =>
-        !th.guestEmail ||
-        th.guestId === user.id ||
-        th.guestEmail.toLowerCase() === user.email.toLowerCase()
-    );
+    return threads.filter((th) => matchesGuest(th, user));
   }, [threads, user]);
 
   const userNotifications = useMemo(() => {

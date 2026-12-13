@@ -18,6 +18,8 @@ import type { AmenityKey, Property, PropertyCategory, SeasonalRate } from '@/dat
 import { useApp } from '@/i18n/context';
 import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
 import { movePhoto, removePhotoAt, setCoverPhoto } from '@/lib/photos';
+import { localScope } from '@/lib/local-access';
+import { validateSeasonalRates } from '@/lib/pricing';
 import { onboardingStepSchemas } from '@/lib/schemas';
 import { readStorage, removeStorage, STORAGE_KEYS, writeStorage } from '@/lib/storage';
 
@@ -97,8 +99,8 @@ export default function HostOnboardingPage() {
   const {
     t,
     submitHostProperty,
-    activateHostProfile,
-    toggleBlockedDate,
+    hydrated,
+    appMode,
     platformSettings,
     user,
     pushToast,
@@ -117,30 +119,26 @@ export default function HostOnboardingPage() {
   const [seasonPriceUsd, setSeasonPriceUsd] = useState(185);
   const [submittedProp, setSubmittedProp] = useState<Property | null>(null);
 
+  const draftKey = STORAGE_KEYS.onboardingDraft + ':' + localScope(user);
   useEffect(() => {
+    if (!hydrated) return;
     queueMicrotask(() => {
-      const saved = readStorage<OnboardingDraft | null>(STORAGE_KEYS.onboardingDraft, null);
-      if (saved) {
-        setDraft({
-          ...INITIAL_DRAFT,
-          ...saved,
-          seasonalRates: saved.seasonalRates ?? [],
-        });
-      }
+      const saved = readStorage<OnboardingDraft | null>(draftKey, null);
+      setDraft(saved ? { ...INITIAL_DRAFT, ...saved, seasonalRates: saved.seasonalRates ?? [] } : INITIAL_DRAFT);
+      setSubmittedProp(null);
     });
-  }, []);
+  }, [draftKey, hydrated]);
 
   const updateDraft = (patch: Partial<OnboardingDraft>) => {
     setDraft((prev) => {
       const next = { ...prev, ...patch };
-      writeStorage(STORAGE_KEYS.onboardingDraft, next);
+      writeStorage(draftKey, next);
       return next;
     });
     setError('');
   };
 
-  const validateCurrentStep = (): boolean => {
-    const s = draft.step;
+  const validateCurrentStep = (s = draft.step): boolean => {
     const payloads = [
       { category: draft.category },
       { city: draft.city, region: draft.region, country: draft.country, timezone: draft.timezone },
@@ -181,18 +179,7 @@ export default function HostOnboardingPage() {
   };
 
   const buildPropertyRecord = (statusOverride?: Property['status']): Property => {
-    let resolvedHostId = user?.hostId ?? 'host-1';
-    if (user && !user.hostId) {
-      const createdHost = activateHostProfile({
-        city: draft.city,
-        country: draft.country,
-        bio: '',
-      });
-      if (createdHost) {
-        resolvedHostId = createdHost.id;
-      }
-    }
-
+    const resolvedHostId = user?.hostId ?? '';
     const slugBase = draft.title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -252,25 +239,20 @@ export default function HostOnboardingPage() {
       return;
     }
     const newProp = buildPropertyRecord('draft');
-    submitHostProperty(newProp);
-    for (const d of draft.blockedInitialDates) {
-      toggleBlockedDate(newProp.id, d, 'Host initial block');
-    }
-    removeStorage(STORAGE_KEYS.onboardingDraft);
+    if (!submitHostProperty(newProp, draft.blockedInitialDates)) { setError('Unable to save this listing. Check your host account and pricing.'); return; }
+    removeStorage(draftKey);
     setSubmittedProp(newProp);
     pushToast('Listing saved as draft in your host dashboard.', 'success');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateCurrentStep()) return;
-
-    const newProp = buildPropertyRecord();
-    submitHostProperty(newProp);
-    for (const d of draft.blockedInitialDates) {
-      toggleBlockedDate(newProp.id, d, 'Host initial block');
+    for (let step = 1; step <= TOTAL_STEPS; step++) {
+      if (!validateCurrentStep(step)) { setDraft((prev) => ({ ...prev, step })); return; }
     }
-    removeStorage(STORAGE_KEYS.onboardingDraft);
+    const newProp = buildPropertyRecord();
+    if (!submitHostProperty(newProp, draft.blockedInitialDates)) { setError('Unable to submit this listing. Check your host account and pricing.'); return; }
+    removeStorage(draftKey);
     setSubmittedProp(newProp);
     pushToast(
       newProp.status === 'published'
@@ -280,6 +262,9 @@ export default function HostOnboardingPage() {
     );
   };
 
+  if (!hydrated || !user?.hostId || user.status === 'suspended' || appMode !== 'demo') {
+    return <div className="max-w-2xl mx-auto px-4 py-14"><h1 className="font-serif-display text-3xl font-bold text-wh-navy">Host onboarding</h1><p className="text-sm text-wh-muted mt-4">{!hydrated ? 'Loading your workspace…' : 'Sign in with an active host profile to create a listing.'}</p><Link href={user ? '/host/dashboard' : '/auth/signin?next=%2Fhost%2Fonboarding'} className="inline-flex mt-5 px-5 py-2.5 rounded-full bg-wh-navy text-wh-white text-xs font-semibold">{user ? 'Host dashboard' : t('navSignIn')}</Link></div>;
+  }
   if (submittedProp) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-14">
@@ -789,7 +774,8 @@ export default function HostOnboardingPage() {
                         endDate: seasonEnd,
                         nightlyMinor: Math.round(seasonPriceUsd * 100),
                       };
-                      updateDraft({ seasonalRates: [...draft.seasonalRates, rule] });
+                      if (!validateSeasonalRates([...draft.seasonalRates, rule])) { setError('Seasonal dates must not overlap and prices must be positive.'); return; }
+                            updateDraft({ seasonalRates: [...draft.seasonalRates, rule] });
                       setSeasonLabel('');
                       setSeasonStart('');
                       setSeasonEnd('');
