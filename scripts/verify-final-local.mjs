@@ -63,7 +63,7 @@ try {
  await page.getByRole('dialog',{name:/Message/}).locator('textarea').fill(guestMessage);
  await page.getByRole('button',{name:'Send message',exact:true}).click();
  await signIn('Nadia Ben Salem','/host/dashboard');
- await page.getByRole('navigation',{name:'Host dashboard sections'}).getByRole('button',{name:/^Messages/}).click();
+ await page.getByRole('navigation',{name:'Host dashboard sections'}).getByRole('button',{name:/^Guests & messages/}).click();
  const thread=page.locator('div.border.rounded-2xl').filter({hasText:guestMessage}).filter({has:page.getByRole('button',{name:'Reply',exact:true})}).last();
  await thread.getByPlaceholder('Reply as host...').fill(hostMessage);
  await thread.getByRole('button',{name:'Reply',exact:true}).click();
