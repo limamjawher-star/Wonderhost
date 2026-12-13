@@ -19,6 +19,7 @@ import {
 } from '@/lib/filters';
 const FiltersModal = dynamic(() => import('./FiltersModal').then((mod) => mod.FiltersModal), { ssr: false });
 import { PropertyCard } from './PropertyCard';
+import { StayComparison,useStayComparison } from './StayComparison';
 import { SearchBar, type SearchBarValues } from './SearchBar';
 
 const DynamicPropertyMap = dynamic(
@@ -40,6 +41,9 @@ export function SearchResultsClient() {
   const searchParams = useSearchParams();
   const {
     t,
+    hydrated,
+    connectedError,
+    platformSettings,
     publishedProperties,
     blockedDates,
     reservations,
@@ -50,6 +54,7 @@ export function SearchResultsClient() {
     expandSearchRequestSeq,
   } = useApp();
 
+  const comparison=useStayComparison(publishedProperties);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -93,13 +98,13 @@ export function SearchResultsClient() {
 
   const filtered = useMemo(() => {
     const list = filterProperties(
-      publishedProperties,
+      platformSettings.allowInstantBooking?publishedProperties:publishedProperties.map(p=>({...p,instantBook:false})),
       filters,
       blockedDates,
       reservations
     );
     return sortProperties(list, filters.sort);
-  }, [publishedProperties, filters, blockedDates, reservations]);
+  }, [publishedProperties, filters, blockedDates, reservations,platformSettings.allowInstantBooking]);
 
   const visibleStays = useMemo(
     () => filtered.slice(0, visibleCount),
@@ -298,7 +303,8 @@ export function SearchResultsClient() {
 
       {/* Results Content: Map or 4/3/2/1 Grid */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8">
-        {filtered.length === 0 ? (
+        <StayComparison comparison={comparison} dates={filters}/>
+        {!hydrated ? <p role="status" className="py-16 text-center text-sm text-wh-muted">{t('resultsHeadingWorldwide')}…</p> : connectedError && !publishedProperties.length ? <p role="alert" className="py-16 text-center text-sm text-wh-muted">{connectedError}</p> : filtered.length === 0 ? (
           <div className="py-16 text-center max-w-md mx-auto space-y-4">
             <h2 className="font-serif-display text-3xl font-semibold text-wh-navy">
               {t('emptyResultsTitle')}
@@ -318,7 +324,7 @@ export function SearchResultsClient() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
               {visibleStays.map((prop) => (
-                <PropertyCard key={prop.id} property={prop} />
+                <PropertyCard key={prop.id} property={prop} comparison={comparison.control(prop.id)} trip={filters} />
               ))}
             </div>
             <div className="lg:col-span-6 lg:sticky lg:top-[152px]">
@@ -328,7 +334,7 @@ export function SearchResultsClient() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
             {visibleStays.map((prop, idx) => (
-              <PropertyCard key={prop.id} property={prop} priority={idx === 0} />
+              <PropertyCard key={prop.id} property={prop} priority={idx === 0} comparison={comparison.control(prop.id)} trip={filters} />
             ))}
           </div>
         )}

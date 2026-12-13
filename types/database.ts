@@ -29,6 +29,7 @@ export interface Database {
     Tables: {
       profiles: {
         Row: {
+          account_status: 'active'|'suspended';
           id: string;
           email: string;
           full_name: string;
@@ -92,6 +93,7 @@ export interface Database {
       };
       host_profiles: {
         Row: {
+          hosting_suspended:boolean;
           id: string;
           user_id: string;
           slug: string;
@@ -628,6 +630,8 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      notifications: { Row:{id:string;user_id:string;notification_type:string;title:string;body:string;href:string;channel:string;read_at:string|null;created_at:string};Insert:never;Update:{read_at:string|null};Relationships:[] };
+      contact_inquiries:{Row:{id:string;user_id:string;name:string;email:string;message:string;created_at:string};Insert:never;Update:never;Relationships:[]};
       content_reports: {
         Row: {
           id: string;
@@ -672,6 +676,14 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      admin_account:{Args:{p_id:string;p_status?:string;p_role?:string};Returns:boolean};
+      admin_host:{Args:{p_id:string;p_suspended?:boolean;p_verified?:boolean};Returns:boolean};
+      admin_settings:{Args:{p_patch:Json};Returns:boolean};
+      read_marketplace_settings:{Args:Record<string,never>;Returns:Json};
+      set_inventory_range:{Args:{p_id:string;p_start:string;p_end:string;p_available:boolean};Returns:number};
+      report_review:{Args:{p_id:string;p_reason:string};Returns:string};
+      resolve_review_report:{Args:{p_id:string;p_remove:boolean};Returns:boolean};
+      submit_contact:{Args:{p_message:string};Returns:string};
       save_listing:{Args:{p_payload:Json;p_submit?:boolean};Returns:string};
       edit_listing:{Args:{p_id:string;p_patch:Json};Returns:string};
       set_inventory_day:{Args:{p_id:string;p_date:string;p_available:boolean};Returns:boolean};

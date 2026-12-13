@@ -32,6 +32,7 @@ import { isReservationEligibleForReview } from '@/lib/reservations';
 import { bookingRequestSchema, reviewSubmissionSchema } from '@/lib/schemas';
 import { PropertyCard } from './PropertyCard';
 import { canUseNextImage, StayImage } from './StayImage';
+import {stayHref,type TripSelection} from '@/lib/trip-selection';
 
 const DynamicPropertyMap = dynamic(
   () => import('./PropertyMap').then((mod) => mod.PropertyMap),
@@ -51,9 +52,11 @@ function buildCalendarMonthDays(year: number, monthIndex: number) {
   return cells;
 }
 
-export function PropertyDetailClient({ slug }: { slug: string }) {
+export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initialTrip?:TripSelection }) {
   const {
     appMode,
+    hydrated,
+    connectedError,
     t,
     properties,
     publishedProperties,
@@ -122,11 +125,11 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   const [lightboxIdx, setLightboxIdx] = useState(0);
   const touchStartX = useRef<number | null>(null);
 
-  const [checkIn, setCheckIn] = useState('');
-  const [checkOut, setCheckOut] = useState('');
-  const [adults, setAdults] = useState(2);
-  const [children, setChildren] = useState(0);
-  const [infants, setInfants] = useState(0);
+  const [checkIn, setCheckIn] = useState(initialTrip?.checkIn ?? '');
+  const [checkOut, setCheckOut] = useState(initialTrip?.checkOut ?? '');
+  const [adults, setAdults] = useState(initialTrip?.adults ?? 2);
+  const [children, setChildren] = useState(initialTrip?.children ?? 0);
+  const [infants, setInfants] = useState(initialTrip?.infants ?? 0);
   const [guestNameInput, setGuestNameInput] = useState<string | null>(null);
   const [messageToHost, setMessageToHost] = useState('');
   const [formError, setFormError] = useState('');
@@ -184,6 +187,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
     });
   }, [property, checkIn, checkOut, adults, children, blockedDates, reservations]);
 
+  if(!hydrated) return <div role="status" className="max-w-[1440px] mx-auto px-4 py-20 text-center text-sm text-wh-muted">{t('navExplore')}…</div>;
   if (!property) {
     return (
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-20 text-center space-y-4">
@@ -191,7 +195,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
           Stay not found
         </h1>
         <p className="text-sm text-wh-muted">
-          This property may have been removed or is not yet published.
+          {connectedError && appMode==='connected'?connectedError:'This property may have been removed or is not yet published.'}
         </p>
         <Link
           href="/search"
@@ -437,7 +441,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
           <span className="text-sm text-wh-muted"> {t('perNight')}</span>
         </div>
         <span className="text-xs font-medium text-wh-muted">
-          {t('demoRequestTag')}
+          {appMode==='connected'?t('requestToBook'):t('demoRequestTag')}
         </span>
       </div>
 
@@ -649,13 +653,13 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
             </div>
           )}
 
-          <button
+          {!user && appMode==='connected' ? <Link href={'/auth/signin?next='+encodeURIComponent(stayHref(property.slug,{checkIn,checkOut,adults,children,infants}))} className="block text-center w-full py-3 rounded-full bg-wh-coral text-wh-white text-sm font-semibold">{t('navSignIn')}</Link> : <button
             type="submit"
             disabled={bookingBusy}
             className="w-full py-3 rounded-full bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-sm font-semibold transition-colors cursor-pointer"
           >
             {t('requestToBook')}
-          </button>
+          </button>}
 
           <p className="text-[11px] text-center text-wh-muted">
             {t('minStayNote', { nights: property.minStayNights })} · {t('bookingCardSubtitle')}

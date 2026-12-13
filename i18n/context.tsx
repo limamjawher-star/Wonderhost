@@ -317,6 +317,7 @@ interface AppContextValue {
   ) => Promise<boolean>;
   blockedDates: BlockedDate[];
   toggleBlockedDate: (propertyId: string, date: string, reason?: string) => void;
+  setInventoryRange:(propertyId:string,start:string,end:string,available:boolean)=>Promise<boolean>;
   reviews: Review[];
   addReview: (params: {
     propertyId: string;
@@ -345,7 +346,7 @@ interface AppContextValue {
   platformSettings: PlatformSettings;
   updatePlatformSettings: (patch: Partial<PlatformSettings>, actor?: string) => void;
   contactInquiries: ContactInquiry[];
-  submitContactInquiry: (params: { name: string; email: string; message: string }) => void;
+  submitContactInquiry: (params: { name: string; email: string; message: string }) => Promise<boolean>;
   auditLog: AuditLogEntry[];
   addAuditEntry: (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => void;
   toasts: ToastItem[];
@@ -553,7 +554,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSavedSearches([]);
       setReservations([]);
       setThreads([]);
-      setNotifications([]);
+      setNotifications([]);setAuditLog([]);setContactInquiries([]);setUsers([]);
     };
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
@@ -567,17 +568,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!active || generation !== expectedGeneration) return;
       const account = authRes.data.user;
       const repo = new SupabaseMarketplaceRepository(supabase);
-      const [propsRes, hostCatalog] = await Promise.all([
+      const [propsRes, hostCatalog, settingsRes] = await Promise.all([
         repo.listPublishedProperties(Boolean(account)),
-        supabase.from('host_profiles').select('id,slug,display_name,city,country,bio,languages,response_rate_pct,response_time_hours,avatar_url,is_verified,created_at'),
+        supabase.from('host_profiles').select('id,slug,display_name,city,country,bio,languages,response_rate_pct,response_time_hours,avatar_url,is_verified,hosting_suspended,created_at'),
+        supabase.rpc('read_marketplace_settings',{}),
       ]);
       if (!active || generation !== expectedGeneration) return;
       setConnectedProperties(propsRes.ok ? propsRes.data : []);
+      const settings=settingsRes.data as {allow_instant_booking?:boolean;maintenance_banner?:string;enabled_currencies?:CurrencyCode[]} | null;
+      const enabled=Array.isArray(settings?.enabled_currencies)?settings.enabled_currencies.filter(c=>c in CURRENCIES):DEFAULT_PLATFORM_SETTINGS.enabledCurrencies;
+      setPlatformSettings({...DEFAULT_PLATFORM_SETTINGS,requireListingApproval:true,allowInstantBooking:settings?.allow_instant_booking!==false,maintenanceBanner:typeof settings?.maintenance_banner==='string'?settings.maintenance_banner:'',enabledCurrencies:enabled.includes('USD')?enabled:['USD',...enabled]});
       const visibleHosts=(hostCatalog.data ?? []).map(h => ({
         id:h.id, slug:h.slug, name:h.display_name, city:h.city, country:h.country,
         bio:h.bio, languages:h.languages, joinedYear:Number(h.created_at.slice(0,4)),
         responseRate:h.response_rate_pct,responseTimeHours:h.response_time_hours,
-        avatarUrl:h.avatar_url ?? '',verifiedDemo:false,planId:'free' as const,status:'active' as const,
+        avatarUrl:h.avatar_url ?? '',verifiedDemo:h.is_verified,planId:'free' as const,status:h.hosting_suspended?'suspended' as const:'active' as const,
       }));
       setHosts(hostCatalog.error?[]:visibleHosts);
       const [calendar,reviewRows]=await Promise.all([repo.readCalendar(propsRes.ok?propsRes.data:[]),repo.listReviews()]);
@@ -590,9 +595,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!account) { clearPrivate(); setHydrated(true); return; }
       const userId = account.id;
       const [profileRes, rolesRes, hostRes, prefsRes, favsRes, searchRes, resList] = await Promise.all([
-        supabase.from('profiles').select('full_name,phone,bio,avatar_url').eq('id',userId).maybeSingle(),
+        supabase.from('profiles').select('full_name,phone,bio,avatar_url,account_status').eq('id',userId).maybeSingle(),
         supabase.from('user_roles').select('role').eq('user_id',userId),
-        supabase.from('host_profiles').select('id,slug,display_name,city,country,bio,languages,response_rate_pct,response_time_hours,avatar_url,is_verified,created_at').eq('user_id',userId).maybeSingle(),
+        supabase.from('host_profiles').select('id,slug,display_name,city,country,bio,languages,response_rate_pct,response_time_hours,avatar_url,is_verified,hosting_suspended,created_at').eq('user_id',userId).maybeSingle(),
         supabase.from('user_preferences').select('preferred_locale,preferred_currency').eq('user_id',userId).maybeSingle(),
         supabase.from('favorites').select('property_id').eq('user_id',userId),
         supabase.from('saved_searches').select('id,label,query_string,destination,category_slug,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(20),
@@ -608,7 +613,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       const ownHost=hostRes.data;
       if(ownHost){
-        const mapped={id:ownHost.id,userId,slug:ownHost.slug,name:ownHost.display_name,city:ownHost.city,country:ownHost.country,bio:ownHost.bio,languages:ownHost.languages,joinedYear:Number(ownHost.created_at.slice(0,4)),responseRate:ownHost.response_rate_pct,responseTimeHours:ownHost.response_time_hours,avatarUrl:ownHost.avatar_url ?? '',verifiedDemo:false,planId:'free' as const,status:'active' as const};
+        const mapped={id:ownHost.id,userId,slug:ownHost.slug,name:ownHost.display_name,city:ownHost.city,country:ownHost.country,bio:ownHost.bio,languages:ownHost.languages,joinedYear:Number(ownHost.created_at.slice(0,4)),responseRate:ownHost.response_rate_pct,responseTimeHours:ownHost.response_time_hours,avatarUrl:ownHost.avatar_url ?? '',verifiedDemo:ownHost.is_verified,planId:'free' as const,status:ownHost.hosting_suspended?'suspended' as const:'active' as const};
         setHosts([mapped,...visibleHosts.filter(h=>h.id!==ownHost.id)]);
       }
       const prefLocale=(prefsRes.data?.preferred_locale as Locale | undefined) ?? 'en';
@@ -621,9 +626,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const inbox=await repo.listThreads(propsRes.ok?propsRes.data:[],visibleHosts,userId,profileRes.data.full_name || 'Traveler');
       if(!active || generation!==expectedGeneration)return;
       setThreads(inbox.ok?inbox.data:[]);
+      const noticeRes=await supabase.from('notifications').select('*').eq('user_id',userId).eq('channel','in_app').order('created_at',{ascending:false}).limit(60);
+      if(!active || generation!==expectedGeneration)return;
+      setNotifications(noticeRes.error?[]:(noticeRes.data ?? []).map(n=>({id:n.id,userId:n.user_id,roleTarget:'all',title:n.title,body:n.body,href:['/account','/account/trips','/host/dashboard'].includes(n.href)?n.href:'/account',read:!!n.read_at,createdAt:n.created_at,type:(['reservation','message','listing','review'].includes(n.notification_type)?n.notification_type:'system') as NotificationItem['type']})));
+      if(noticeRes.error)setConnectedError(noticeRes.error.message);
+      if(roles.includes('admin')){
+        const [reports,audit,inquiries,accounts,accountRoles]=await Promise.all([
+          supabase.from('content_reports').select('target_id,reason').eq('target_type','review').in('status',['open','reviewing']).limit(200),
+          supabase.from('audit_logs').select('*').order('created_at',{ascending:false}).limit(120),
+          supabase.from('contact_inquiries').select('id,name,email,message,created_at').order('created_at',{ascending:false}).limit(100),
+          supabase.from('profiles').select('id,full_name,email,account_status,created_at').order('created_at',{ascending:false}).limit(200),
+          supabase.from('user_roles').select('user_id,role').limit(600),
+        ]);
+        if(!active || generation!==expectedGeneration)return;
+        if(reports.error || audit.error || inquiries.error || accounts.error || accountRoles.error)setConnectedError('Some administration data could not be loaded.');
+        if(reviewRows.ok && !reports.error)setReviews(reviewRows.data.map(r=>{const report=reports.data?.find(x=>x.target_id===r.id);return report?{...r,reported:true,reportReason:report.reason}:r;}));
+        setAuditLog(audit.error?[]:(audit.data ?? []).map(r=>({id:r.id,timestamp:r.created_at,actor:r.actor_label,action:r.action,targetType:(r.target_type==='storage'?'platform':r.target_type) as AuditLogEntry['targetType'],targetId:r.target_id,targetLabel:r.target_label,details:r.details})));
+        setContactInquiries(inquiries.error?[]:(inquiries.data ?? []).map(r=>({id:r.id,name:r.name,email:r.email,message:r.message,createdAt:r.created_at})));
+        setUsers(accounts.error || accountRoles.error?[]:(accounts.data ?? []).map(a=>{const assigned=(accountRoles.data ?? []).filter(r=>r.user_id===a.id).map(r=>r.role as UserRole);return {id:a.id,name:a.full_name,email:a.email,role:resolvePrimaryRole(assigned),roles:assigned,preferredLocale:'en',preferredCurrency:'USD',createdAt:a.created_at,status:a.account_status,isDemoAccount:false};}));
+      }else{setAuditLog([]);setContactInquiries([]);setUsers([]);}
       if(!inbox.ok)setConnectedError(inbox.error);
       if(favsRes.error || searchRes.error || !resList.ok) setConnectedError(favsRes.error?.message ?? searchRes.error?.message ?? (!resList.ok?resList.error:'Account data unavailable'));
-      setUser({id:userId,name:profileRes.data.full_name || account.email?.split('@')[0] || 'Account',email:account.email ?? '',role:resolvePrimaryRole(roles),roles,hostId:hostRes.data?.id ?? undefined,preferredLocale:prefLocale,preferredCurrency:prefCurrency,phone:profileRes.data.phone ?? undefined,bio:profileRes.data.bio ?? undefined,avatarUrl:profileRes.data.avatar_url ?? undefined,isDemoAccount:false});
+      setUser({id:userId,name:profileRes.data.full_name || account.email?.split('@')[0] || 'Account',email:account.email ?? '',role:resolvePrimaryRole(roles),roles,hostId:hostRes.data?.id ?? undefined,preferredLocale:prefLocale,preferredCurrency:prefCurrency,phone:profileRes.data.phone ?? undefined,bio:profileRes.data.bio ?? undefined,avatarUrl:profileRes.data.avatar_url ?? undefined,status:profileRes.data.account_status,isDemoAccount:false});
       setHydrated(true);
     };
     const schedule = () => {
@@ -722,20 +746,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const markNotificationRead = useCallback((id: string) => {
+    if(appMode==='connected'){
+      const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id)return;
+      const owner=user.id;
+      void supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',owner).select('id').maybeSingle().then(({data,error})=>{if(connectedSession.current!==owner)return;if(error || !data){pushToast(error?.message ?? 'Notification unavailable','error');return;}setNotifications(prev=>prev.map(n=>n.id===id?{...n,read:true}:n));});
+      return;
+    }
     setNotifications((prev) => {
       const next = prev.map((n) => (n.id === id && canSeeNotification(n, user) ? { ...n, read: true } : n));
       persistLocalRecord(STORAGE_KEYS.notifications, next);
       return next;
     });
-  }, [user]);
+  }, [appMode, pushToast, user]);
 
   const markAllNotificationsRead = useCallback(() => {
+    if(appMode==='connected'){
+      const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id)return;
+      const owner=user.id;
+      void supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',owner).is('read_at',null).select('id').then(({data,error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}const ids=new Set((data ?? []).map(n=>n.id));setNotifications(prev=>prev.map(n=>ids.has(n.id)?{...n,read:true}:n));});
+      return;
+    }
     setNotifications((prev) => {
       const next = prev.map((n) => canSeeNotification(n, user) ? { ...n, read: true } : n);
       persistLocalRecord(STORAGE_KEYS.notifications, next);
       return next;
     });
-  }, [user]);
+  }, [appMode, pushToast, user]);
 
   const addAuditEntry = useCallback(
     (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => {
@@ -1082,7 +1118,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       patch: { status?: 'active' | 'suspended'; role?: UserRole; roles?: UserRole[] },
       actor = 'Platform Moderator'
     ) => {
-      if (appMode !== 'demo' || !isActiveAdmin(user)) return;
+      if(!isActiveAdmin(user))return;
+      if(appMode==='connected'){
+        const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id)return;
+        const owner=user.id;
+        void Promise.resolve(supabase.rpc('admin_account',{p_id:userId,p_status:patch.status,p_role:patch.role})).then(async ({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}await refreshConnected.current();pushToast('Account moderation saved','success');}).catch(()=>pushToast('Unable to refresh account moderation','error'));
+        return;
+      }
       const target = users.find((u) => u.id === userId);
       setUsers((prev) => {
         const next = prev.map((u) => (u.id === userId ? { ...u, ...patch } : u));
@@ -1131,7 +1173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if(connectedSession.current!==owner)return null;
         const roles:UserRole[]=(roleRows ?? []).map(r=>r.role as UserRole);
         if(roleError || !roles.includes('host')){pushToast('Unable to verify host permissions. Sign in again.','error');return null;}
-        const host:Host={id:data.id,userId:owner,slug:data.slug,name:data.display_name,city:data.city,country:data.country,bio:data.bio,languages:data.languages,joinedYear:Number(data.created_at.slice(0,4)),responseRate:data.response_rate_pct,responseTimeHours:data.response_time_hours,avatarUrl:data.avatar_url ?? '',verifiedDemo:false,planId:'free',status:'active'};
+        const host:Host={id:data.id,userId:owner,slug:data.slug,name:data.display_name,city:data.city,country:data.country,bio:data.bio,languages:data.languages,joinedYear:Number(data.created_at.slice(0,4)),responseRate:data.response_rate_pct,responseTimeHours:data.response_time_hours,avatarUrl:data.avatar_url ?? '',verifiedDemo:data.is_verified,planId:'free',status:data.hosting_suspended?'suspended':'active'};
         setHosts(prev=>[host,...prev.filter(h=>h.id!==host.id)]);
         setUser(prev=>prev?.id===owner?{...prev,hostId:host.id,roles,role:resolvePrimaryRole(roles)}:prev);
         pushToast(translate(locale,'hostProfileCreated'),'success');
@@ -1208,8 +1250,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (hostId: string, patch: Partial<Host>, actor = 'Host') => {
       if (appMode === 'connected') {
         const supabase=getSupabaseBrowserClient();
-        if(!user || user.hostId!==hostId || connectedSession.current!==user.id || !supabase)return;
+        if(!user || connectedSession.current!==user.id || !supabase)return;
         const owner=user.id;
+        if(isActiveAdmin(user) && (patch.status || patch.verifiedDemo!==undefined)){
+          void Promise.resolve(supabase.rpc('admin_host',{p_id:hostId,p_suspended:patch.status?patch.status==='suspended':undefined,p_verified:patch.verifiedDemo})).then(async ({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}await refreshConnected.current();pushToast('Host moderation saved','success');}).catch(()=>pushToast('Unable to refresh host moderation','error'));
+          return;
+        }
+        if(user.hostId!==hostId)return;
         if(patch.planId || patch.status || patch.verifiedDemo!==undefined){pushToast('Subscription and moderation changes are not available in this workspace.','info');return;}
         const changes={display_name:patch.name,city:patch.city,country:patch.country,bio:patch.bio,languages:patch.languages,avatar_url:patch.avatarUrl};
         void supabase.from('host_profiles').update(changes).eq('id',hostId).select('id,display_name,city,country,bio,languages,avatar_url').single().then(({data,error})=>{
@@ -1284,7 +1331,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (newProp: Property, initialBlocks: string[] = []) => {
       if (appMode === 'connected') {
         const supabase=getSupabaseBrowserClient();
-        if(!supabase || !user || connectedSession.current!==user.id || !ownsHost(user,newProp.hostId))return false;
+        if(!supabase || !user || connectedSession.current!==user.id || !ownsHost(user,newProp.hostId) || !user.roles?.includes('host') || hosts.some(h=>h.id===newProp.hostId && h.status==='suspended')){pushToast('An active host profile is required.','error');return false;}
         const error=listingSubmissionError(newProp);
         if(error){pushToast(error,'error');return false;}
         const owner=user.id;
@@ -1619,6 +1666,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [appMode, blockedDates, reservations, pushToast, properties, user]
   );
 
+  const setInventoryRange=useCallback(async (propertyId:string,start:string,end:string,available:boolean)=>{
+    if(appMode!=='connected')return false;
+    const supabase=getSupabaseBrowserClient();const property=properties.find(p=>p.id===propertyId);
+    if(!supabase || !user || !property || !ownsHost(user,property.hostId) || connectedSession.current!==user.id)return false;
+    const owner=user.id;
+    const {data,error}=await supabase.rpc('set_inventory_range',{p_id:propertyId,p_start:start,p_end:end,p_available:available});
+    if(connectedSession.current!==owner)return false;
+    if(error){pushToast(error.message,'error');return false;}
+    await refreshConnected.current().catch(()=>{});
+    pushToast(`${data ?? 0} nights updated`,'success');return true;
+  },[appMode,properties,pushToast,user]);
+
   const addReview = useCallback(
     async (params: {
       propertyId: string;
@@ -1681,8 +1740,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const reportReview = useCallback(
     (reviewId: string, reason: string) => {
-      if (appMode !== 'demo') {
-        pushToast('Review reporting requires database persistence.', 'info');
+      if (appMode === 'connected') {
+        const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id){pushToast('Sign in to report a review.','info');return;}
+        const owner=user.id;
+        void supabase.rpc('report_review',{p_id:reviewId,p_reason:reason}).then(({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}pushToast(translate(locale,'reportSubmitted'),'success');});
         return;
       }
       setReviews((prev) => {
@@ -1701,12 +1762,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       pushToast(translate(locale, 'reportSubmitted'), 'info');
     },
-    [appMode, locale, pushNotification, pushToast]
+    [appMode, locale, pushNotification, pushToast,user]
   );
 
   const resolveReportedReview = useCallback(
     (reviewId: string, action: 'dismiss' | 'remove', actor: string) => {
-      if (appMode !== 'demo' || !isActiveAdmin(user)) return;
+      if (!isActiveAdmin(user)) return;
+      if(appMode==='connected'){
+        const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id)return;
+        const owner=user.id;
+        void Promise.resolve(supabase.rpc('resolve_review_report',{p_id:reviewId,p_remove:action==='remove'})).then(async ({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}await refreshConnected.current();pushToast('Review moderation saved','success');}).catch(()=>pushToast('Unable to refresh review reports','error'));
+        return;
+      }
       const target = reviews.find((r) => r.id === reviewId);
       setReviews((prev) => {
         const next =
@@ -1841,7 +1908,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updatePlatformSettings = useCallback(
     (patch: Partial<PlatformSettings>, actor = 'Platform Moderator') => {
-      if (appMode !== 'demo' || !isActiveAdmin(user)) return;
+      if(!isActiveAdmin(user))return;
+      if(appMode==='connected'){
+        const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id)return;
+        if(patch.plans || patch.requireListingApproval!==undefined){pushToast('Billing and mandatory listing review cannot be changed here.','info');return;}
+        const owner=user.id;
+        const payload=JSON.parse(JSON.stringify({allow_instant_booking:patch.allowInstantBooking,maintenance_banner:patch.maintenanceBanner,enabled_currencies:patch.enabledCurrencies})) as Json;
+        void Promise.resolve(supabase.rpc('admin_settings',{p_patch:payload})).then(async ({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}await refreshConnected.current();pushToast('Marketplace settings saved','success');}).catch(()=>pushToast('Unable to refresh settings','error'));
+        return;
+      }
       setPlatformSettings((prev) => {
         const next: PlatformSettings = { ...prev, ...patch };
         persistLocalRecord(STORAGE_KEYS.platformSettings, next);
@@ -1861,7 +1936,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const submitContactInquiry = useCallback(
-    (params: { name: string; email: string; message: string }) => {
+    async (params: { name: string; email: string; message: string }):Promise<boolean> => {
+      if(appMode==='connected'){
+        const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id){pushToast('Sign in to submit a support request.','info');return false;}
+        const owner=user.id;
+        const {error}=await supabase.rpc('submit_contact',{p_message:params.message});
+        if(connectedSession.current!==owner)return false;
+        if(error){pushToast(error.message,'error');return false;}
+        pushToast('Support inquiry received','success');return true;
+      }
       const inquiry: ContactInquiry = {
         id: `inq-${Date.now()}`,
         name: params.name.trim(),
@@ -1882,8 +1965,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         type: 'system',
       });
       pushToast(translate(locale, 'contactSuccessNotice'), 'success');
+      return true;
     },
-    [locale, pushNotification, pushToast]
+    [appMode,locale, pushNotification, pushToast,user]
   );
 
   const requestExpandSearch = useCallback(() => {
@@ -1929,6 +2013,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     transitionReservation,
     blockedDates,
     toggleBlockedDate,
+    setInventoryRange,
     reviews,
     addReview,
     reportReview,

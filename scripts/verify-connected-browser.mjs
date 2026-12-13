@@ -99,12 +99,66 @@ try{
  await go(b,'/admin');await b.getByRole('heading',{name:'Administrator access restricted'}).waitFor();
  await go(m,'/admin');await m.getByRole('navigation',{name:'Admin sections'}).waitFor();
  console.log('PASS: four independent real authenticated browsers, favorite isolation, booking and host acceptance, inbox replies and admin restrictions');
+ await a.getByRole('button',{name:/^Notifications \(\d+\)$/}).click();
+ await a.getByText('New message',{exact:true}).first().waitFor();
+ await a.getByRole('button',{name:'Mark all read',exact:true}).click();
+ await a.getByRole('button',{name:'Notifications (0)',exact:true}).waitFor();
+ assert.equal(check(await guest.from('notifications').select('id').is('read_at',null)).length,0);
+ assert.equal(check(await other.from('notifications').select('id').neq('user_id',accounts.other.id)).length,0);
+ await go(a,'/contact');
+ await a.getByLabel('Message',{exact:true}).fill('Connected support browser verification');
+ await a.getByRole('button',{name:'Send message',exact:true}).click();
+ await a.getByText('Your inquiry has been received by the support team.',{exact:false}).waitFor();
+ await go(m,'/admin');
+ await m.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:/^Reviews & inquiries/}).click();
+ await m.getByText('Connected support browser verification',{exact:true}).waitFor();
+ assert.equal(check(await other.from('contact_inquiries').select('id')).length,0);
+ console.log('PASS: notification read persistence, independent account isolation and support inquiry visible in admin inbox');
  // Real independent request race, not a sequential overlap assertion.
  const [ra,rb]=await Promise.all([guest.rpc('create_reservation_request',{p_property_id:pid,p_check_in:date(110),p_check_out:date(114),p_adults:2,p_guest_name:'Guest Alpha',p_idempotency_key:'race-a'}),other.rpc('create_reservation_request',{p_property_id:pid,p_check_in:date(110),p_check_out:date(114),p_adults:2,p_guest_name:'Guest Beta',p_idempotency_key:'race-b'})]);
  assert.ok(!ra.error && !rb.error,'Two pending requests should coexist');
  const accept=await Promise.all([host.rpc('transition_reservation_status',{p_reservation_id:ra.data.id,p_next_status:'accepted'}),host.rpc('transition_reservation_status',{p_reservation_id:rb.data.id,p_next_status:'accepted'})]);
  assert.equal(accept.filter(x=>!x.error).length,1,'Exactly one overlapping request may be accepted');
  console.log('PASS: concurrent independent reservation acceptance protected');
+ await go(h,'/host/dashboard');
+ const hostNav=h.getByRole('navigation',{name:'Host dashboard sections'});
+ await hostNav.getByRole('button',{name:'Availability calendar',exact:true}).click();
+ await h.getByLabel('Range start').fill(date(130));await h.getByLabel('Range end').fill(date(133));
+ await h.getByRole('button',{name:'Block range',exact:true}).click();
+ await h.getByText('3 nights updated',{exact:true}).first().waitFor();
+ assert.equal(check(await host.from('property_availability').select('stay_date').eq('property_id',pid).gte('stay_date',date(130)).lt('stay_date',date(133)).eq('is_available',false)).length,3);
+ await h.getByRole('button',{name:'Unblock range',exact:true}).click();
+ await h.getByText('3 nights updated',{exact:true}).first().waitFor();
+ for(let attempt=0;attempt<30;attempt++){const remaining=check(await host.from('property_availability').select('stay_date').eq('property_id',pid).gte('stay_date',date(130)).lt('stay_date',date(133)).eq('is_available',false));if(!remaining.length)break;if(attempt===29)throw Error('Range did not unblock');await new Promise(resolve=>setTimeout(resolve,100));}
+ await hostNav.getByRole('button',{name:'Analytics',exact:true}).click();
+ await h.getByLabel('Report month').fill(date(90).slice(0,7));
+ const [download]=await Promise.all([h.waitForEvent('download'),h.getByRole('button',{name:'Export monthly reservations CSV',exact:true}).click()]);
+ assert.ok(download.suggestedFilename().endsWith('.csv'));
+ console.log('PASS: host calendar ranges, monthly analytics and downloadable reservation CSV');
+ await go(m,'/admin');
+ const adminNav=m.getByRole('navigation',{name:'Admin sections'});
+ await adminNav.getByRole('button',{name:'Currencies & settings',exact:true}).click();
+ await m.getByLabel('Allow instant booking requests').click();
+ await m.getByText('Marketplace settings saved',{exact:true}).first().waitFor();
+ assert.equal(check(await admin.rpc('read_marketplace_settings',{})).allow_instant_booking,false);
+ assert.equal(await m.getByLabel('Allow instant booking requests').isChecked(),false);
+ await m.getByPlaceholder('Optional top-of-site notice banner (leave empty to hide)...').fill('Verification marketplace notice');
+ await m.getByRole('button',{name:'Save banner',exact:true}).click();
+ for(let i=0;i<40;i++){if(check(await admin.rpc('read_marketplace_settings',{})).maintenance_banner==='Verification marketplace notice')break;if(i===39)throw Error('Banner did not persist');await new Promise(r=>setTimeout(r,100));}
+ await go(m,'/admin');
+ await m.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:'Currencies & settings',exact:true}).click();
+ assert.equal(await m.getByPlaceholder('Optional top-of-site notice banner (leave empty to hide)...').inputValue(),'Verification marketplace notice');
+ await m.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:/^Users & hosts/}).click();
+ const accountRow=m.getByRole('row').filter({hasText:accounts.other.email});
+ await accountRow.getByRole('button',{name:'Suspend',exact:true}).click();
+ await accountRow.getByRole('button',{name:'Activate',exact:true}).waitFor();
+ assert.ok((await other.from('favorites').insert({user_id:accounts.other.id,property_id:pid})).error);
+ await accountRow.getByRole('button',{name:'Activate',exact:true}).click();
+ await accountRow.getByRole('button',{name:'Suspend',exact:true}).waitFor();
+ const hostRowUI=m.getByRole('row').filter({has:m.getByRole('link',{name:accounts.host.name,exact:true})});
+ await hostRowUI.getByRole('button',{name:'Standard',exact:true}).click();
+ await hostRowUI.getByRole('button',{name:'Verified',exact:true}).waitFor();
+ console.log('PASS: persistent marketplace settings, admin account suspension/restoration and host verification UI');
 }catch(error){
  for(const [role,p] of Object.entries(pages)){
   const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');

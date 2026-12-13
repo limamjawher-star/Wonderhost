@@ -67,7 +67,7 @@ export async function getServerAuthContext(): Promise<AuthGuardResult<ServerAuth
   }
 
   const [profileRes, rolesRes, hostRes, prefsRes] = await Promise.all([
-    supabase.from('profiles').select('email, full_name').eq('id', user.id).maybeSingle(),
+    supabase.from('profiles').select('email, full_name, account_status').eq('id', user.id).maybeSingle(),
     supabase.from('user_roles').select('role').eq('user_id', user.id),
     supabase.from('host_profiles').select('id').eq('user_id', user.id).maybeSingle(),
     supabase
@@ -80,6 +80,8 @@ export async function getServerAuthContext(): Promise<AuthGuardResult<ServerAuth
   if (profileRes.error || hostRes.error || prefsRes.error || !profileRes.data) {
     return { ok: false, status: 500, code: 'ACCOUNT_LOOKUP_FAILED', error: 'Failed to verify account details from database.' };
   }
+
+  if(profileRes.data.account_status==='suspended')return {ok:false,status:403,code:'ACCOUNT_SUSPENDED',error:'Account suspended; contact support.'};
 
   if (rolesRes.error) {
     return {
