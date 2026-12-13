@@ -49,7 +49,7 @@ import {
   computePropertyRating,
   isReservationEligibleForReview,
 } from '@/lib/reservations';
-import { readStorage, STORAGE_KEYS, writeStorage } from '@/lib/storage';
+import { readStorage, removeStorage, STORAGE_KEYS, writeStorage } from '@/lib/storage';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { type Dictionary, translate } from './dictionaries';
 
@@ -204,18 +204,28 @@ const INITIAL_AUDIT: AuditLogEntry[] = [
   },
 ];
 
+const pendingLocalWrites = new Map<string, Promise<boolean>>();
+
 function persistLocalRecord<T>(key: string, value: T): void {
-  writeStorage(key, value);
-  void idbSetRecord(key, value);
+  const written = writeStorage(key, value);
+  if (written) writeStorage(key + ':current', true);
+  else removeStorage(key + ':current');
+  const previous = pendingLocalWrites.get(key) ?? Promise.resolve(true);
+  const pending = previous.catch(() => false).then(() => idbSetRecord(key, value));
+  pendingLocalWrites.set(key, pending);
+  void pending.finally(() => {
+    if (pendingLocalWrites.get(key) === pending) pendingLocalWrites.delete(key);
+  });
 }
 
 async function readLocalRecordWithMigration<T>(key: string, fallback: T): Promise<T> {
-  const fromIdb = await idbGetRecord<T>(key);
-  if (fromIdb !== undefined) {
-    return fromIdb;
+  if (readStorage(key + ':current', false)) {
+    const current = readStorage<T | undefined>(key, undefined);
+    if (current !== undefined) return current;
   }
-  const fromLs = readStorage<T>(key, fallback);
-  return fromLs;
+  const fromIdb = await idbGetRecord<T>(key);
+  if (fromIdb !== undefined) return fromIdb;
+  return readStorage<T>(key, fallback);
 }
 
 function resolvePrimaryRole(roles: UserRole[]): UserRole {
@@ -254,7 +264,7 @@ interface AppContextValue {
   recordPropertyView: (propertyId: string) => void;
   user: UserAccount | null;
   users: UserAccount[];
-  signInDemo: (account: UserAccount) => void;
+  signInDemo: (account: UserAccount) => boolean;
   signInWithCredentials: (
     email: string,
     password: string
@@ -853,16 +863,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (account: UserAccount) => {
       if (appMode !== 'demo') {
         pushToast('Local profile sign-in is disabled in connected mode.', 'error');
-        return;
+        return false;
       }
       const stored = users.find((u) => u.id === account.id && u.isDemoAccount);
       if (!hydrated || !stored || stored.status === 'suspended') {
-        pushToast('This account has been suspended.', 'error');
-        return;
+        pushToast(!hydrated ? 'Your workspace is still loading.' : 'This account is unavailable.', 'error');
+        return false;
       }
       setUser(stored);
       persistLocalRecord(STORAGE_KEYS.user, stored);
       pushToast(`Signed in as ${stored.name}`, 'success');
+      return true;
     },
     [appMode, hydrated, pushToast, users]
   );

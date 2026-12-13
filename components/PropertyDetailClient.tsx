@@ -128,7 +128,6 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
   const [guestNameInput, setGuestNameInput] = useState<string | null>(null);
-  const [guestEmailInput, setGuestEmailInput] = useState<string | null>(null);
   const [messageToHost, setMessageToHost] = useState('');
   const [formError, setFormError] = useState('');
   const [confirmedReservation, setConfirmedReservation] = useState<Reservation | null>(null);
@@ -144,7 +143,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   const [calMonthOffset, setCalMonthOffset] = useState(0);
 
   const guestName = guestNameInput ?? user?.name ?? '';
-  const guestEmail = guestEmailInput ?? user?.email ?? '';
+  const guestEmail = user?.email ?? '';
 
   useEffect(() => {
     if (!lightboxOpen || !property) return;
@@ -574,7 +573,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
                 type="email"
                 placeholder={t('emailLabel')}
                 value={guestEmail}
-                onChange={(e) => setGuestEmailInput(e.target.value)}
+                readOnly
                 className="w-full px-3 py-2 rounded-xl border border-wh-border text-sm text-wh-navy"
               />
             </label>

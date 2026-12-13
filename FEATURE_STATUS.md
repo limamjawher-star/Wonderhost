@@ -30,3 +30,7 @@ IndexedDB operations now close their connections and report write success only a
 ### Local marketplace workflow consolidation
 
 Account-scoped saved items and recent views; local actor checks for hosting, moderation, reservations and conversations; pending requests no longer consume inventory; seasonal validation, expiring offers, currency-aware host reports and all-step onboarding validation implemented. Local browser storage is not a security boundary. No hosted service enabled. Interactive workflows and cross-tab concurrency require further certification.
+
+### Interactive browser verification
+
+The production verification pipeline now includes a Chromium local workflow covering account switching, saved items, reservation creation/host acceptance/traveler cancellation, admin approval and mobile search overflow. Results are recorded in GitHub Actions. This is not a live multi-user security test or exhaustive certification of every UI control.

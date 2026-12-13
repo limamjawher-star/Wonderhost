@@ -18,6 +18,7 @@ function SignInFormContent() {
   const searchParams = useSearchParams();
   const {
     appMode,
+    hydrated,
     connectedError,
     t,
     users,
@@ -49,7 +50,7 @@ function SignInFormContent() {
   const [submitting, setSubmitting] = useState(false);
 
   const handleQuickProfile = (seedId: string, redirect: string) => {
-    if (isConnected) return;
+    if (isConnected || !hydrated) return;
     const match =
       users.find((u) => u.id === seedId) ?? SEED_USERS.find((u) => u.id === seedId);
     if (!match) return;
@@ -57,7 +58,7 @@ function SignInFormContent() {
       setError('This account is currently suspended.');
       return;
     }
-    signInDemo(match);
+    if (!signInDemo(match)) return;
     router.push(explicitNext ?? redirect);
   };
 
@@ -384,7 +385,7 @@ function SignInFormContent() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !hydrated}
             className="w-full py-3 rounded-full bg-wh-coral hover:bg-wh-coral-hover disabled:opacity-60 text-wh-white text-sm font-semibold cursor-pointer"
           >
             {submitting
@@ -405,6 +406,7 @@ function SignInFormContent() {
             <div className="grid grid-cols-1 gap-2">
               <button
                 type="button"
+                disabled={!hydrated}
                 onClick={() => handleQuickProfile('user-traveler-1', '/account')}
                 className="w-full px-4 py-2.5 rounded-xl border border-wh-border hover:bg-wh-cream text-start text-xs font-medium text-wh-navy flex items-center justify-between cursor-pointer"
               >
@@ -413,6 +415,7 @@ function SignInFormContent() {
               </button>
               <button
                 type="button"
+                disabled={!hydrated}
                 onClick={() => handleQuickProfile('user-host-1', '/host/dashboard')}
                 className="w-full px-4 py-2.5 rounded-xl border border-wh-border hover:bg-wh-cream text-start text-xs font-medium text-wh-navy flex items-center justify-between cursor-pointer"
               >
@@ -421,6 +424,7 @@ function SignInFormContent() {
               </button>
               <button
                 type="button"
+                disabled={!hydrated}
                 onClick={() => handleQuickProfile('user-admin-1', '/admin')}
                 className="w-full px-4 py-2.5 rounded-xl border border-wh-border hover:bg-wh-cream text-start text-xs font-medium text-wh-navy flex items-center justify-between cursor-pointer"
               >
