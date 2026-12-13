@@ -291,7 +291,7 @@ interface AppContextValue {
     country: string;
     bio: string;
     languages?: string[];
-  }) => Host | null;
+  }) => Promise<Host | null>;
   hosts: Host[];
   updateHostProfile: (
     hostId: string,
@@ -1087,13 +1087,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const activateHostProfile = useCallback(
-    (params: {
+    async (params: {
       city: string;
       country: string;
       bio: string;
       languages?: string[];
-    }): Host | null => {
-      if (appMode !== 'demo' || !user || user.status === 'suspended') return null;
+    }): Promise<Host | null> => {
+      if (!user || user.status === 'suspended') return null;
+      if (appMode === 'connected') {
+        const supabase=getSupabaseBrowserClient();
+        if(!supabase || connectedSession.current!==user.id)return null;
+        const owner=user.id;
+        if(user.hostId)return hosts.find(h=>h.id===user.hostId) ?? null;
+        const slugBase=user.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'').slice(0,48) || 'host';
+        const slug=slugBase+'-'+owner.replace(/-/g,'').slice(0,16);
+        const {data,error}=await supabase.rpc('activate_host_profile',{p_display_name:user.name.trim().length>=2?user.name.trim():'Host',p_slug:slug,p_city:params.city.trim(),p_country:params.country.trim(),p_bio:params.bio.trim()});
+        if(connectedSession.current!==owner)return null;
+        if(error || !data){pushToast(error?.message ?? 'Unable to activate host profile.','error');return null;}
+        const {data:roleRows,error:roleError}=await supabase.from('user_roles').select('role').eq('user_id',owner);
+        if(connectedSession.current!==owner)return null;
+        const roles:UserRole[]=(roleRows ?? []).map(r=>r.role as UserRole);
+        if(roleError || !roles.includes('host')){pushToast('Unable to verify host permissions. Sign in again.','error');return null;}
+        const host:Host={id:data.id,userId:owner,slug:data.slug,name:data.display_name,city:data.city,country:data.country,bio:data.bio,languages:data.languages,joinedYear:Number(data.created_at.slice(0,4)),responseRate:data.response_rate_pct,responseTimeHours:data.response_time_hours,avatarUrl:data.avatar_url ?? '',verifiedDemo:false,planId:'free',status:'active'};
+        setHosts(prev=>[host,...prev.filter(h=>h.id!==host.id)]);
+        setUser(prev=>prev?.id===owner?{...prev,hostId:host.id,roles,role:resolvePrimaryRole(roles)}:prev);
+        pushToast(translate(locale,'hostProfileCreated'),'success');
+        return host;
+      }
       if (user.hostId) {
         const existing = hosts.find((h) => h.id === user.hostId);
         if (existing) return existing;
@@ -1163,7 +1183,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateHostProfile = useCallback(
     (hostId: string, patch: Partial<Host>, actor = 'Host') => {
-      if (appMode !== 'demo' || (!ownsHost(user, hostId) && !isActiveAdmin(user))) return;
+      if (appMode === 'connected') {
+        const supabase=getSupabaseBrowserClient();
+        if(!user || user.hostId!==hostId || connectedSession.current!==user.id || !supabase)return;
+        const owner=user.id;
+        if(patch.planId || patch.status || patch.verifiedDemo!==undefined){pushToast('Subscription and moderation changes are not available in this workspace.','info');return;}
+        const changes={display_name:patch.name,city:patch.city,country:patch.country,bio:patch.bio,languages:patch.languages,avatar_url:patch.avatarUrl};
+        void supabase.from('host_profiles').update(changes).eq('id',hostId).select('id,display_name,city,country,bio,languages,avatar_url').single().then(({data,error})=>{
+          if(connectedSession.current!==owner)return;
+          if(error || !data){pushToast(error?.message ?? 'Unable to save host profile.','error');return;}
+          setHosts(prev=>prev.map(h=>h.id===hostId?{...h,name:data.display_name,city:data.city,country:data.country,bio:data.bio,languages:data.languages,avatarUrl:data.avatar_url ?? ''}:h));
+          pushToast('Host profile saved','success');
+        });
+        return;
+      }
+      if (!ownsHost(user, hostId) && !isActiveAdmin(user)) return;
       const target = hosts.find((h) => h.id === hostId);
       setHosts((prev) => {
         const safePatch = isActiveAdmin(user) ? patch : { name: patch.name, city: patch.city, country: patch.country, bio: patch.bio, languages: patch.languages, avatarUrl: patch.avatarUrl, planId: patch.planId };

@@ -317,7 +317,7 @@ export default function HostDashboardPage() {
             >
               {user ? 'Return to account' : t('navSignIn')}
             </Link>
-            {user && appMode === 'demo' && !user.hostId && <button type="button" onClick={() => activateHostProfile({ city: 'Lisbon', country: 'Portugal', bio: '' })} className="px-5 py-2.5 rounded-full border border-wh-border text-wh-navy text-xs font-semibold">{t('activateHostProfile')}</button>}
+            {user && !user.hostId && <button type="button" onClick={() => void activateHostProfile({ city: appMode === 'demo' ? 'Lisbon' : '', country: appMode === 'demo' ? 'Portugal' : '', bio: '' })} className="px-5 py-2.5 rounded-full border border-wh-border text-wh-navy text-xs font-semibold">{t('activateHostProfile')}</button>}
           </div>
         </div>
       </div>
