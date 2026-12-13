@@ -1,0 +1,15 @@
+import { NextResponse } from 'next/server';
+import { getEnvValidation } from '@/lib/env';
+
+export async function GET() {
+  const env = getEnvValidation();
+  return NextResponse.json(
+    {
+      status: env.configError ? 'misconfigured' : 'ok',
+      mode: env.mode,
+      supabaseConfigured: env.supabaseConfigured,
+      paymentsActive: false,
+    },
+    { status: env.configError ? 503 : 200 }
+  );
+}

@@ -1,0 +1,20 @@
+# WonderHost Feature Status
+
+| Feature | Classification | Notes |
+| --- | --- | --- |
+| Public marketplace, search, filters, sorting, URL sync | **Working (demo)** | URL-synced discovery across 48 fictional stays; connected discovery repository implemented via `SupabaseMarketplaceRepository`. |
+| Property detail, gallery lightbox, availability calendar, quote math | **Working (demo)** | Single central pricing/date logic in `lib/pricing.ts` and `lib/dates.ts` using property local timezones. |
+| Interactive property map | **Working (demo)** | Leaflet + OpenStreetMap tiles with attribution. |
+| Multi-language (EN / FR / AR with RTL) & multi-currency | **Working (demo)** | Static demo exchange rates via `Intl.NumberFormat` (never presented as live FX). Syncs `user_preferences` in connected mode. |
+| Favorites, saved searches, local messages | **Working (demo)** | Persisted in `localStorage` in demo mode; `favorites` syncs to PostgreSQL in connected mode when signed in. |
+| Demo vs Connected operating mode separation (`lib/env.ts`, `lib/repositories/`) | **Working (demo)** | Explicit separation with zero silent fallback to fictional data when connected mode is active. |
+| PostgreSQL schema, migrations & GiST `[)` double-booking constraint | **Requires external setup** | 8 SQL migrations authored in `supabase/migrations/` (39 tables, triggers, `create_reservation_request`, `transition_reservation_status`). Requires a hosted/local Supabase Postgres instance to execute. |
+| Supabase Auth SSR, PKCE `/auth/callback`, `/auth/reset-password`, middleware & RBAC guards | **Requires external setup** | Implemented with `@supabase/ssr` and `lib/auth/guards.ts` reading `public.user_roles`. Active once `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are configured. |
+| Storage buckets & path-scoped ownership policies | **Requires external setup** | `property-photos-public`, `property-photos-private`, and `avatars` defined in migration `0008` with MIME/size validation in `lib/storage/media.ts`. |
+| Transactional reservation API (`POST /api/reservations`) | **Requires external setup** | Authenticated server route calling atomic PostgreSQL `create_reservation_request` RPC. |
+| Admin moderation API (`PATCH /api/admin/listings/[id]`) | **Requires external setup** | Server-side `admin` role verification via `requireRole('admin')` + `admin_moderate_listing` RPC. |
+| Host 11-step onboarding & Host SaaS dashboard | **Partial** | Full demo UI working locally; connected multi-step host CRUD and availability sync UI scheduled for Phase 2B. |
+| Admin console UI in connected mode | **Partial** | Access-gated on `admin` role in connected mode; full server-backed moderation queue UI scheduled for Phase 2B. |
+| Messaging inbox, notifications & realtime updates | **Planned** | PostgreSQL tables (`conversations`, `messages`, `notifications`) created in migration `0006`; realtime UI integration scheduled for Phase 2B. |
+| Payments, payouts & host Pro subscription billing | **Not implemented** | Billing is strictly inactive ($0 budget). Provisional prices stored in `config/platform.ts` and `subscription_plans` (`billing_active = false`). |
+| Email notifications & iCal calendar sync | **Planned** | Requires external email provider and scheduled sync workers in a later phase. |

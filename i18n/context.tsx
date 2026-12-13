@@ -1,0 +1,1811 @@
+'use client';
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { CURRENCIES, SUBSCRIPTION_PLANS } from '@/config/platform';
+import { SEED_HOSTS } from '@/data/hosts';
+import { SEED_PROPERTIES } from '@/data/properties';
+import {
+  SEED_BLOCKED_DATES,
+  SEED_MESSAGE_THREADS,
+  SEED_RESERVATIONS,
+} from '@/data/reservations';
+import { SEED_REVIEWS } from '@/data/reviews';
+import type {
+  AuditLogEntry,
+  BlockedDate,
+  ContactInquiry,
+  CurrencyCode,
+  Host,
+  Locale,
+  MessageThread,
+  NotificationItem,
+  PlatformSettings,
+  Property,
+  PropertyStatus,
+  Reservation,
+  ReservationStatus,
+  Review,
+  SavedSearch,
+  UserAccount,
+  UserRole,
+} from '@/data/types';
+import { formatMoney } from '@/lib/currency';
+import { type AppOperatingMode, getEnvValidation } from '@/lib/env';
+import { idbGetRecord, idbSetRecord } from '@/lib/indexeddb';
+import { requiresReReviewOnMaterialEdit } from '@/lib/lifecycle';
+import { SupabaseMarketplaceRepository } from '@/lib/repositories/supabase-repository';
+import {
+  canAcceptOrConfirmReservation,
+  computePropertyRating,
+  isReservationEligibleForReview,
+} from '@/lib/reservations';
+import { readStorage, STORAGE_KEYS, writeStorage } from '@/lib/storage';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { type Dictionary, translate } from './dictionaries';
+
+export interface ToastItem {
+  id: string;
+  message: string;
+  tone: 'info' | 'success' | 'error';
+}
+
+export type PropertyOverride = Partial<
+  Pick<
+    Property,
+    | 'title'
+    | 'description'
+    | 'category'
+    | 'city'
+    | 'region'
+    | 'country'
+    | 'timezone'
+    | 'bedrooms'
+    | 'beds'
+    | 'bathrooms'
+    | 'maxGuests'
+    | 'minStayNights'
+    | 'baseNightlyMinor'
+    | 'cleaningFeeMinor'
+    | 'amenities'
+    | 'experienceTags'
+    | 'images'
+    | 'highlights'
+    | 'houseRules'
+    | 'cancellationPolicy'
+    | 'instantBook'
+    | 'wifiMbps'
+    | 'workspaceDetails'
+    | 'seasonalRates'
+    | 'specialOffer'
+    | 'selected'
+    | 'status'
+    | 'rejectionReason'
+    | 'moderationNote'
+  >
+>;
+
+export const SEED_USERS: UserAccount[] = [
+  {
+    id: 'user-traveler-1',
+    name: 'Amira Haddad',
+    email: 'amira@wonderhost.example',
+    role: 'traveler',
+    roles: ['traveler'],
+    preferredLocale: 'en',
+    preferredCurrency: 'USD',
+    phone: '+216 20 111 222',
+    bio: 'Architectural stays enthusiast exploring the Mediterranean and Alps.',
+    status: 'active',
+    createdAt: '2025-04-10T10:00:00Z',
+    isDemoAccount: true,
+  },
+  {
+    id: 'user-host-1',
+    name: 'Nadia Ben Salem',
+    email: 'nadia@wonderhost.example',
+    role: 'host',
+    roles: ['traveler', 'host'],
+    hostId: 'host-1',
+    preferredLocale: 'en',
+    preferredCurrency: 'USD',
+    phone: '+216 24 330 410',
+    bio: 'Independent hospitality host across Ain Draham and Tabarka.',
+    status: 'active',
+    createdAt: '2024-02-15T10:00:00Z',
+    isDemoAccount: true,
+  },
+  {
+    id: 'user-admin-1',
+    name: 'Platform Moderator',
+    email: 'admin@wonderhost.example',
+    role: 'admin',
+    roles: ['traveler', 'host', 'admin'],
+    preferredLocale: 'en',
+    preferredCurrency: 'USD',
+    bio: 'Marketplace quality & trust administration.',
+    status: 'active',
+    createdAt: '2024-01-01T08:00:00Z',
+    isDemoAccount: true,
+  },
+];
+
+export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
+  requireListingApproval: true,
+  allowInstantBooking: true,
+  maintenanceBanner: '',
+  plans: SUBSCRIPTION_PLANS,
+  enabledCurrencies: Object.keys(CURRENCIES) as CurrencyCode[],
+};
+
+const INITIAL_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-seed-1',
+    roleTarget: 'admin',
+    title: 'New listings awaiting review',
+    body: 'Hilltop Olive Villa and Lakefront Cabin are queued in the moderation console.',
+    href: '/admin',
+    read: false,
+    createdAt: '2026-12-12T15:00:00Z',
+    type: 'listing',
+  },
+  {
+    id: 'notif-seed-2',
+    roleTarget: 'host',
+    hostId: 'host-1',
+    title: 'Pending reservation request',
+    body: 'Amira Haddad requested 3 nights at Cedar Peak Chalet.',
+    href: '/host/dashboard',
+    read: false,
+    createdAt: '2026-12-11T10:30:00Z',
+    type: 'reservation',
+  },
+  {
+    id: 'notif-seed-3',
+    userId: 'user-traveler-1',
+    roleTarget: 'traveler',
+    title: 'Leave a review for your recent stay',
+    body: 'Your stay at Villa Azure Cove is completed. Share a review with future guests.',
+    href: '/account/trips',
+    read: false,
+    createdAt: '2026-12-10T09:00:00Z',
+    type: 'review',
+  },
+];
+
+const INITIAL_AUDIT: AuditLogEntry[] = [
+  {
+    id: 'aud-1',
+    timestamp: '2026-12-12T14:20:00Z',
+    actor: 'Platform Moderator',
+    action: 'Property rejected',
+    targetType: 'property',
+    targetId: 'prop-47',
+    targetLabel: 'Unverified Waterfront Studio',
+    details: 'Exterior photos did not match declared category.',
+  },
+  {
+    id: 'aud-2',
+    timestamp: '2026-12-12T16:05:00Z',
+    actor: 'Platform Moderator',
+    action: 'Property suspended',
+    targetType: 'property',
+    targetId: 'prop-48',
+    targetLabel: 'Highland Glen Retreat',
+    details: 'Pending calendar accuracy verification.',
+  },
+];
+
+function persistLocalRecord<T>(key: string, value: T): void {
+  writeStorage(key, value);
+  void idbSetRecord(key, value);
+}
+
+async function readLocalRecordWithMigration<T>(key: string, fallback: T): Promise<T> {
+  const fromIdb = await idbGetRecord<T>(key);
+  if (fromIdb !== undefined) {
+    return fromIdb;
+  }
+  const fromLs = readStorage<T>(key, fallback);
+  return fromLs;
+}
+
+function resolvePrimaryRole(roles: UserRole[]): UserRole {
+  if (roles.includes('admin')) return 'admin';
+  if (roles.includes('host')) return 'host';
+  return 'traveler';
+}
+
+function simpleLocalHash(value: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24);
+  }
+  return `lh_${(hash >>> 0).toString(16)}`;
+}
+
+interface AppContextValue {
+  hydrated: boolean;
+  appMode: AppOperatingMode;
+  supabaseConfigured: boolean;
+  connectedError: string | null;
+  locale: Locale;
+  setLocale: (loc: Locale) => void;
+  t: (key: keyof Dictionary, vars?: Record<string, string | number>) => string;
+  currency: CurrencyCode;
+  setCurrency: (cur: CurrencyCode) => void;
+  formatPrice: (amountMinor: number, sourceCurrency?: CurrencyCode) => string;
+  favorites: string[];
+  toggleFavorite: (propertyId: string) => void;
+  isFavorite: (propertyId: string) => boolean;
+  savedSearches: SavedSearch[];
+  saveSearch: (search: Omit<SavedSearch, 'id' | 'createdAt'>) => void;
+  removeSavedSearch: (id: string) => void;
+  recentlyViewed: string[];
+  recordPropertyView: (propertyId: string) => void;
+  user: UserAccount | null;
+  users: UserAccount[];
+  signInDemo: (account: UserAccount) => void;
+  signInWithCredentials: (
+    email: string,
+    password: string
+  ) => { ok: true; user: UserAccount } | { ok: false; error: string };
+  registerAccount: (params: {
+    name: string;
+    email: string;
+    password: string;
+    role: 'traveler' | 'host';
+    city?: string;
+    country?: string;
+  }) => { ok: true; user: UserAccount } | { ok: false; error: string };
+  signOutDemo: () => void;
+  updateUserProfile: (patch: Partial<UserAccount>) => void;
+  updateUserStatusOrRole: (
+    userId: string,
+    patch: { status?: 'active' | 'suspended'; role?: UserRole; roles?: UserRole[] },
+    actor?: string
+  ) => void;
+  activateHostProfile: (params: {
+    city: string;
+    country: string;
+    bio: string;
+    languages?: string[];
+  }) => Host | null;
+  hosts: Host[];
+  updateHostProfile: (
+    hostId: string,
+    patch: Partial<Host>,
+    actor?: string
+  ) => void;
+  properties: Property[];
+  publishedProperties: Property[];
+  submitHostProperty: (newProp: Property) => void;
+  updatePropertyOverride: (
+    propertyId: string,
+    patch: PropertyOverride,
+    auditMeta?: { actor: string; action: string; details: string },
+    actorIsAdmin?: boolean
+  ) => void;
+  reservations: Reservation[];
+  addDemoReservation: (res: Reservation) => void;
+  transitionReservation: (
+    reservationId: string,
+    nextStatus: ReservationStatus,
+    actor?: string
+  ) => boolean;
+  blockedDates: BlockedDate[];
+  toggleBlockedDate: (propertyId: string, date: string, reason?: string) => void;
+  reviews: Review[];
+  addReview: (params: {
+    propertyId: string;
+    reservationId: string;
+    rating: number;
+    authorLocation: string;
+    comment: string;
+  }) => { ok: true } | { ok: false; error: string };
+  reportReview: (reviewId: string, reason: string) => void;
+  resolveReportedReview: (reviewId: string, action: 'dismiss' | 'remove', actor: string) => void;
+  threads: MessageThread[];
+  sendMessage: (params: {
+    propertyId: string;
+    propertyTitle: string;
+    hostId: string;
+    hostName: string;
+    text: string;
+    sender: 'guest' | 'host';
+    guestId?: string;
+    guestEmail?: string;
+    guestName?: string;
+  }) => void;
+  notifications: NotificationItem[];
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  platformSettings: PlatformSettings;
+  updatePlatformSettings: (patch: Partial<PlatformSettings>, actor?: string) => void;
+  contactInquiries: ContactInquiry[];
+  submitContactInquiry: (params: { name: string; email: string; message: string }) => void;
+  auditLog: AuditLogEntry[];
+  addAuditEntry: (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => void;
+  toasts: ToastItem[];
+  pushToast: (message: string, tone?: ToastItem['tone']) => void;
+  dismissToast: (id: string) => void;
+  compactHeaderSearchActive: boolean;
+  setCompactHeaderSearchActive: (val: boolean) => void;
+  headerSearchValue: string;
+  setHeaderSearchValue: (val: string) => void;
+  expandSearchRequestSeq: number;
+  requestExpandSearch: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const env = useMemo(() => getEnvValidation(), []);
+  const appMode = env.mode;
+  const supabaseConfigured = env.supabaseConfigured;
+
+  const [hydrated, setHydrated] = useState(false);
+  const [connectedError, setConnectedError] = useState<string | null>(env.configError);
+  const [locale, setLocaleState] = useState<Locale>('en');
+  const [currency, setCurrencyState] = useState<CurrencyCode>('USD');
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
+  const [user, setUser] = useState<UserAccount | null>(null);
+  const [users, setUsers] = useState<UserAccount[]>(appMode === 'demo' ? SEED_USERS : []);
+  const [hosts, setHosts] = useState<Host[]>(appMode === 'demo' ? SEED_HOSTS : []);
+  const [customProperties, setCustomProperties] = useState<Property[]>([]);
+  const [connectedProperties, setConnectedProperties] = useState<Property[]>([]);
+  const [propertyOverrides, setPropertyOverrides] = useState<Record<string, PropertyOverride>>({});
+  const [reservations, setReservations] = useState<Reservation[]>(
+    appMode === 'demo' ? SEED_RESERVATIONS : []
+  );
+  const [blockedDates, setBlockedDates] = useState<BlockedDate[]>(
+    appMode === 'demo' ? SEED_BLOCKED_DATES : []
+  );
+  const [reviews, setReviews] = useState<Review[]>(appMode === 'demo' ? SEED_REVIEWS : []);
+  const [threads, setThreads] = useState<MessageThread[]>(
+    appMode === 'demo' ? SEED_MESSAGE_THREADS : []
+  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>(
+    appMode === 'demo' ? INITIAL_NOTIFICATIONS : []
+  );
+  const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(
+    DEFAULT_PLATFORM_SETTINGS
+  );
+  const [contactInquiries, setContactInquiries] = useState<ContactInquiry[]>([]);
+  const [auditLog, setAuditLog] = useState<AuditLogEntry[]>(
+    appMode === 'demo' ? INITIAL_AUDIT : []
+  );
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [compactHeaderSearchActive, setCompactHeaderSearchActive] = useState(false);
+  const [headerSearchValue, setHeaderSearchValue] = useState('');
+  const [expandSearchRequestSeq, setExpandSearchRequestSeq] = useState(0);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (message: string, tone: ToastItem['tone'] = 'info') => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
+      setTimeout(() => {
+        dismissToast(id);
+      }, 3600);
+    },
+    [dismissToast]
+  );
+
+  // Local persistent hydration (IndexedDB + localStorage migration)
+  useEffect(() => {
+    if (appMode !== 'demo') return;
+    let active = true;
+
+    const hydrateLocal = async () => {
+      const [
+        savedLoc,
+        savedCur,
+        savedFavs,
+        savedSrch,
+        savedRecent,
+        savedUsr,
+        savedUsers,
+        savedHosts,
+        savedRes,
+        savedCustom,
+        savedOverrides,
+        savedBlocked,
+        savedThreads,
+        savedReviews,
+        savedNotifs,
+        savedSettings,
+        savedInquiries,
+        savedAudit,
+      ] = await Promise.all([
+        readLocalRecordWithMigration<Locale>(STORAGE_KEYS.locale, 'en'),
+        readLocalRecordWithMigration<CurrencyCode>(STORAGE_KEYS.currency, 'USD'),
+        readLocalRecordWithMigration<string[]>(STORAGE_KEYS.favorites, []),
+        readLocalRecordWithMigration<SavedSearch[]>(STORAGE_KEYS.savedSearches, []),
+        readLocalRecordWithMigration<string[]>(STORAGE_KEYS.recentlyViewed, []),
+        readLocalRecordWithMigration<UserAccount | null>(STORAGE_KEYS.user, null),
+        readLocalRecordWithMigration<UserAccount[]>(STORAGE_KEYS.users, SEED_USERS),
+        readLocalRecordWithMigration<Host[]>(STORAGE_KEYS.hosts, SEED_HOSTS),
+        readLocalRecordWithMigration<Reservation[]>(STORAGE_KEYS.reservations, SEED_RESERVATIONS),
+        readLocalRecordWithMigration<Property[]>(STORAGE_KEYS.customProperties, []),
+        readLocalRecordWithMigration<Record<string, PropertyOverride>>(
+          STORAGE_KEYS.propertyOverrides,
+          {}
+        ),
+        readLocalRecordWithMigration<BlockedDate[]>(
+          STORAGE_KEYS.blockedDates,
+          SEED_BLOCKED_DATES
+        ),
+        readLocalRecordWithMigration<MessageThread[]>(STORAGE_KEYS.threads, SEED_MESSAGE_THREADS),
+        readLocalRecordWithMigration<Review[]>(STORAGE_KEYS.reviews, SEED_REVIEWS),
+        readLocalRecordWithMigration<NotificationItem[]>(
+          STORAGE_KEYS.notifications,
+          INITIAL_NOTIFICATIONS
+        ),
+        readLocalRecordWithMigration<PlatformSettings>(
+          STORAGE_KEYS.platformSettings,
+          DEFAULT_PLATFORM_SETTINGS
+        ),
+        readLocalRecordWithMigration<ContactInquiry[]>(STORAGE_KEYS.contactInquiries, []),
+        readLocalRecordWithMigration<AuditLogEntry[]>(STORAGE_KEYS.auditLog, INITIAL_AUDIT),
+      ]);
+
+      if (!active) return;
+
+      setLocaleState(savedLoc);
+      setCurrencyState(savedCur);
+      setFavorites(savedFavs);
+      setSavedSearches(savedSrch);
+      setRecentlyViewed(savedRecent);
+      setUser(savedUsr);
+      setUsers(savedUsers.length > 0 ? savedUsers : SEED_USERS);
+      setHosts(savedHosts.length > 0 ? savedHosts : SEED_HOSTS);
+      setReservations(savedRes);
+      setCustomProperties(savedCustom);
+      setPropertyOverrides(savedOverrides);
+      setBlockedDates(savedBlocked);
+      setThreads(savedThreads);
+      setReviews(savedReviews);
+      setNotifications(savedNotifs);
+      setPlatformSettings({
+        ...DEFAULT_PLATFORM_SETTINGS,
+        ...savedSettings,
+        plans:
+          savedSettings?.plans?.length === 2
+            ? savedSettings.plans
+            : DEFAULT_PLATFORM_SETTINGS.plans,
+        enabledCurrencies:
+          savedSettings?.enabledCurrencies?.length > 0
+            ? savedSettings.enabledCurrencies
+            : DEFAULT_PLATFORM_SETTINGS.enabledCurrencies,
+      });
+      setContactInquiries(savedInquiries);
+      setAuditLog(savedAudit);
+      setHydrated(true);
+    };
+
+    void hydrateLocal();
+    return () => {
+      active = false;
+    };
+  }, [appMode]);
+
+  // Connected mode hydration & Supabase auth synchronization (preserved for future activation)
+  useEffect(() => {
+    if (appMode !== 'connected') return;
+
+    let active = true;
+
+    const loadConnectedUserSession = async (userId: string, email: string) => {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase || !active) return;
+
+      const repo = new SupabaseMarketplaceRepository(supabase);
+      const [profileRes, rolesRes, hostRes, prefsRes, favsRes, resList] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('full_name, phone, bio')
+          .eq('id', userId)
+          .maybeSingle(),
+        supabase.from('user_roles').select('role').eq('user_id', userId),
+        supabase.from('host_profiles').select('id').eq('user_id', userId).maybeSingle(),
+        supabase
+          .from('user_preferences')
+          .select('preferred_locale, preferred_currency')
+          .eq('user_id', userId)
+          .maybeSingle(),
+        supabase.from('favorites').select('property_id').eq('user_id', userId),
+        repo.listUserReservations(userId),
+      ]);
+
+      if (!active) return;
+
+      if (rolesRes.error) {
+        setConnectedError(`Connected role lookup failed: ${rolesRes.error.message}`);
+        return;
+      }
+
+      const roles: UserRole[] = (rolesRes.data ?? []).map((r) => r.role as UserRole);
+      if (roles.length === 0) roles.push('traveler');
+
+      const prefLocale = (prefsRes.data?.preferred_locale as Locale | undefined) ?? 'en';
+      const prefCurrency =
+        (prefsRes.data?.preferred_currency as CurrencyCode | undefined) ?? 'USD';
+
+      setLocaleState(prefLocale);
+      setCurrencyState(prefCurrency);
+      setFavorites((favsRes.data ?? []).map((f) => f.property_id));
+      if (resList.ok) {
+        setReservations(resList.data);
+      } else {
+        setConnectedError(resList.error);
+      }
+
+      setUser({
+        id: userId,
+        name: profileRes.data?.full_name || email.split('@')[0] || 'Account',
+        email,
+        role: resolvePrimaryRole(roles),
+        roles,
+        hostId: hostRes.data?.id ?? undefined,
+        preferredLocale: prefLocale,
+        preferredCurrency: prefCurrency,
+        phone: profileRes.data?.phone ?? undefined,
+        bio: profileRes.data?.bio ?? undefined,
+        isDemoAccount: false,
+      });
+    };
+
+    const initConnected = async () => {
+      const savedLoc = readStorage<Locale>(STORAGE_KEYS.locale, 'en');
+      const savedCur = readStorage<CurrencyCode>(STORAGE_KEYS.currency, 'USD');
+      const savedSrch = readStorage<SavedSearch[]>(STORAGE_KEYS.savedSearches, []);
+      if (active) {
+        setLocaleState(savedLoc);
+        setCurrencyState(savedCur);
+        setSavedSearches(savedSrch);
+      }
+
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) {
+        if (active) {
+          setConnectedError(
+            env.configError ??
+              'Connected mode is active, but Supabase credentials are missing or invalid.'
+          );
+          setHydrated(true);
+        }
+        return;
+      }
+
+      const repo = new SupabaseMarketplaceRepository(supabase);
+      const [propsRes, authRes] = await Promise.all([
+        repo.listPublishedProperties(),
+        supabase.auth.getUser(),
+      ]);
+
+      if (!active) return;
+
+      if (!propsRes.ok) {
+        setConnectedError(propsRes.error);
+        setConnectedProperties([]);
+      } else {
+        setConnectedError(null);
+        setConnectedProperties(propsRes.data);
+      }
+
+      if (authRes.data.user) {
+        await loadConnectedUserSession(
+          authRes.data.user.id,
+          authRes.data.user.email ?? ''
+        );
+      } else {
+        setUser(null);
+        setFavorites([]);
+        setReservations([]);
+      }
+
+      if (active) {
+        setHydrated(true);
+      }
+    };
+
+    void initConnected();
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (session?.user) {
+        void loadConnectedUserSession(session.user.id, session.user.email ?? '');
+      } else {
+        setUser(null);
+        setFavorites([]);
+        setReservations([]);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [appMode, env.configError]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale;
+      document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+    }
+  }, [locale]);
+
+  const setLocale = useCallback(
+    (loc: Locale) => {
+      setLocaleState(loc);
+      persistLocalRecord(STORAGE_KEYS.locale, loc);
+
+      if (appMode === 'connected' && user && !user.isDemoAccount) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const repo = new SupabaseMarketplaceRepository(supabase);
+          void repo.saveUserPreferences(user.id, { locale: loc, currency });
+        }
+      }
+    },
+    [appMode, currency, user]
+  );
+
+  const setCurrency = useCallback(
+    (cur: CurrencyCode) => {
+      setCurrencyState(cur);
+      persistLocalRecord(STORAGE_KEYS.currency, cur);
+
+      if (appMode === 'connected' && user && !user.isDemoAccount) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const repo = new SupabaseMarketplaceRepository(supabase);
+          void repo.saveUserPreferences(user.id, { locale, currency: cur });
+        }
+      }
+    },
+    [appMode, locale, user]
+  );
+
+  const t = useCallback(
+    (key: keyof Dictionary, vars?: Record<string, string | number>) =>
+      translate(locale, key, vars),
+    [locale]
+  );
+
+  const formatPrice = useCallback(
+    (amountMinor: number, sourceCurrency: CurrencyCode = 'USD') =>
+      formatMoney(amountMinor, currency, locale, sourceCurrency),
+    [currency, locale]
+  );
+
+  const pushNotification = useCallback(
+    (item: Omit<NotificationItem, 'id' | 'read' | 'createdAt'>) => {
+      if (appMode !== 'demo') return;
+      const full: NotificationItem = {
+        ...item,
+        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        read: false,
+        createdAt: new Date().toISOString(),
+      };
+      setNotifications((prev) => {
+        const next = [full, ...prev].slice(0, 60);
+        persistLocalRecord(STORAGE_KEYS.notifications, next);
+        return next;
+      });
+    },
+    [appMode]
+  );
+
+  const markNotificationRead = useCallback((id: string) => {
+    setNotifications((prev) => {
+      const next = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
+      persistLocalRecord(STORAGE_KEYS.notifications, next);
+      return next;
+    });
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setNotifications((prev) => {
+      const next = prev.map((n) => ({ ...n, read: true }));
+      persistLocalRecord(STORAGE_KEYS.notifications, next);
+      return next;
+    });
+  }, []);
+
+  const addAuditEntry = useCallback(
+    (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => {
+      if (appMode !== 'demo') return;
+      const full: AuditLogEntry = {
+        ...entry,
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        timestamp: new Date().toISOString(),
+      };
+      setAuditLog((prev) => {
+        const next = [full, ...prev].slice(0, 120);
+        persistLocalRecord(STORAGE_KEYS.auditLog, next);
+        return next;
+      });
+    },
+    [appMode]
+  );
+
+  const toggleFavorite = useCallback(
+    (propertyId: string) => {
+      if (appMode === 'connected') {
+        if (!user || user.isDemoAccount) {
+          pushToast('Please sign in to save favorites to your account.', 'info');
+          return;
+        }
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) {
+          pushToast('Supabase client unavailable.', 'error');
+          return;
+        }
+        const wasSaved = favorites.includes(propertyId);
+        setFavorites((prev) =>
+          wasSaved ? prev.filter((id) => id !== propertyId) : [...prev, propertyId]
+        );
+        const repo = new SupabaseMarketplaceRepository(supabase);
+        void repo.toggleFavorite(user.id, propertyId).then((res) => {
+          if (!res.ok) {
+            setFavorites((prev) =>
+              wasSaved
+                ? prev.includes(propertyId)
+                  ? prev
+                  : [...prev, propertyId]
+                : prev.filter((id) => id !== propertyId)
+            );
+            pushToast(res.error, 'error');
+          }
+        });
+        return;
+      }
+
+      setFavorites((prev) => {
+        const exists = prev.includes(propertyId);
+        const next = exists
+          ? prev.filter((id) => id !== propertyId)
+          : [...prev, propertyId];
+        persistLocalRecord(STORAGE_KEYS.favorites, next);
+        return next;
+      });
+    },
+    [appMode, favorites, pushToast, user]
+  );
+
+  const isFavorite = useCallback(
+    (propertyId: string) => favorites.includes(propertyId),
+    [favorites]
+  );
+
+  const saveSearch = useCallback(
+    (search: Omit<SavedSearch, 'id' | 'createdAt'>) => {
+      const item: SavedSearch = {
+        ...search,
+        id: `srch-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+      };
+      setSavedSearches((prev) => {
+        const deduped = prev.filter((s) => s.queryString !== search.queryString);
+        const next = [item, ...deduped].slice(0, 20);
+        persistLocalRecord(STORAGE_KEYS.savedSearches, next);
+        return next;
+      });
+      pushToast(translate(locale, 'searchSaved'), 'success');
+    },
+    [locale, pushToast]
+  );
+
+  const removeSavedSearch = useCallback((id: string) => {
+    setSavedSearches((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      persistLocalRecord(STORAGE_KEYS.savedSearches, next);
+      return next;
+    });
+  }, []);
+
+  const recordPropertyView = useCallback((propertyId: string) => {
+    setRecentlyViewed((prev) => {
+      if (prev[0] === propertyId) return prev;
+      const next = [propertyId, ...prev.filter((id) => id !== propertyId)].slice(0, 12);
+      persistLocalRecord(STORAGE_KEYS.recentlyViewed, next);
+      return next;
+    });
+  }, []);
+
+  const signInDemo = useCallback(
+    (account: UserAccount) => {
+      if (appMode !== 'demo') {
+        pushToast('Local profile sign-in is disabled in connected mode.', 'error');
+        return;
+      }
+      if (account.status === 'suspended') {
+        pushToast('This account has been suspended.', 'error');
+        return;
+      }
+      setUser(account);
+      persistLocalRecord(STORAGE_KEYS.user, account);
+      pushToast(`Signed in as ${account.name}`, 'success');
+    },
+    [appMode, pushToast]
+  );
+
+  const signInWithCredentials = useCallback(
+    (
+      email: string,
+      password: string
+    ): { ok: true; user: UserAccount } | { ok: false; error: string } => {
+      const normalized = email.trim().toLowerCase();
+      const found = users.find((u) => u.email.toLowerCase() === normalized);
+      if (!found) {
+        return {
+          ok: false,
+          error: 'No account matches that email. Select a sample profile or create a new account.',
+        };
+      }
+      if (found.status === 'suspended') {
+        return {
+          ok: false,
+          error: 'This account is currently suspended.',
+        };
+      }
+      if (found.passwordHash && found.passwordHash !== simpleLocalHash(password)) {
+        return {
+          ok: false,
+          error: 'Incorrect password for this local account.',
+        };
+      }
+      setUser(found);
+      persistLocalRecord(STORAGE_KEYS.user, found);
+      pushToast(`Signed in as ${found.name}`, 'success');
+      return { ok: true, user: found };
+    },
+    [pushToast, users]
+  );
+
+  const registerAccount = useCallback(
+    (params: {
+      name: string;
+      email: string;
+      password: string;
+      role: 'traveler' | 'host';
+      city?: string;
+      country?: string;
+    }): { ok: true; user: UserAccount } | { ok: false; error: string } => {
+      const normalized = params.email.trim().toLowerCase();
+      if (users.some((u) => u.email.toLowerCase() === normalized)) {
+        return {
+          ok: false,
+          error: 'An account with this email already exists.',
+        };
+      }
+
+      const now = new Date().toISOString();
+      const userId = `user-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      let newHostId: string | undefined;
+
+      if (params.role === 'host') {
+        newHostId = `host-${Date.now()}`;
+        const slugBase = params.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '');
+        const newHost: Host = {
+          id: newHostId,
+          userId,
+          slug: `${slugBase || 'host'}-${String(Date.now()).slice(-4)}`,
+          name: params.name.trim(),
+          city: params.city?.trim() || 'Lisbon',
+          country: params.country?.trim() || 'Portugal',
+          joinedYear: new Date().getFullYear(),
+          responseRate: 100,
+          responseTimeHours: 1,
+          languages: ['English'],
+          bio: `Independent host welcoming guests on WonderHost.`,
+          avatarUrl: '/images/stays/villa-1.jpg',
+          verifiedDemo: false,
+          planId: 'free',
+          status: 'active',
+        };
+        setHosts((prev) => {
+          const next = [newHost, ...prev];
+          persistLocalRecord(STORAGE_KEYS.hosts, next);
+          return next;
+        });
+      }
+
+      const roles: UserRole[] =
+        params.role === 'host' ? ['traveler', 'host'] : ['traveler'];
+      const newUser: UserAccount = {
+        id: userId,
+        name: params.name.trim(),
+        email: normalized,
+        role: params.role,
+        roles,
+        hostId: newHostId,
+        preferredLocale: locale,
+        preferredCurrency: currency,
+        status: 'active',
+        createdAt: now,
+        passwordHash: simpleLocalHash(params.password),
+        isDemoAccount: false,
+      };
+
+      setUsers((prev) => {
+        const next = [newUser, ...prev];
+        persistLocalRecord(STORAGE_KEYS.users, next);
+        return next;
+      });
+      setUser(newUser);
+      persistLocalRecord(STORAGE_KEYS.user, newUser);
+
+      addAuditEntry({
+        actor: newUser.name,
+        action: params.role === 'host' ? 'Host account registered' : 'Traveler account registered',
+        targetType: 'user',
+        targetId: newUser.id,
+        targetLabel: newUser.name,
+        details: newUser.email,
+      });
+
+      pushNotification({
+        roleTarget: 'admin',
+        title: `New ${params.role} account created`,
+        body: `${newUser.name} (${newUser.email}) joined WonderHost.`,
+        href: '/admin',
+        type: 'system',
+      });
+
+      pushToast(`Welcome, ${newUser.name}`, 'success');
+      return { ok: true, user: newUser };
+    },
+    [addAuditEntry, currency, locale, pushNotification, pushToast, users]
+  );
+
+  const signOutDemo = useCallback(() => {
+    if (appMode === 'connected') {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        void supabase.auth.signOut().then(({ error }) => {
+          if (error) {
+            pushToast(error.message, 'error');
+            return;
+          }
+          setUser(null);
+          setFavorites([]);
+          setReservations([]);
+          pushToast('Signed out', 'info');
+        });
+      }
+      return;
+    }
+
+    setUser(null);
+    persistLocalRecord(STORAGE_KEYS.user, null);
+    pushToast('Signed out', 'info');
+  }, [appMode, pushToast]);
+
+  const updateUserProfile = useCallback(
+    (patch: Partial<UserAccount>) => {
+      if (appMode === 'connected') {
+        if (!user || user.isDemoAccount) return;
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return;
+
+        void Promise.all([
+          supabase
+            .from('profiles')
+            .update({
+              full_name: patch.name ?? user.name,
+              phone: patch.phone ?? user.phone ?? null,
+              bio: patch.bio ?? user.bio ?? null,
+            })
+            .eq('id', user.id),
+          supabase.from('user_preferences').upsert({
+            user_id: user.id,
+            preferred_locale: patch.preferredLocale ?? locale,
+            preferred_currency: patch.preferredCurrency ?? currency,
+          }),
+        ]).then(([pRes, prefRes]) => {
+          if (pRes.error || prefRes.error) {
+            pushToast(pRes.error?.message || prefRes.error?.message || 'Update failed', 'error');
+            return;
+          }
+          setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+          pushToast('Profile saved', 'success');
+        });
+        return;
+      }
+
+      setUser((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, ...patch };
+        persistLocalRecord(STORAGE_KEYS.user, next);
+        setUsers((prevUsers) => {
+          const updatedUsers = prevUsers.map((u) => (u.id === next.id ? next : u));
+          persistLocalRecord(STORAGE_KEYS.users, updatedUsers);
+          return updatedUsers;
+        });
+        return next;
+      });
+      pushToast('Profile updated', 'success');
+    },
+    [appMode, currency, locale, pushToast, user]
+  );
+
+  const updateUserStatusOrRole = useCallback(
+    (
+      userId: string,
+      patch: { status?: 'active' | 'suspended'; role?: UserRole; roles?: UserRole[] },
+      actor = 'Platform Moderator'
+    ) => {
+      if (appMode !== 'demo') return;
+      const target = users.find((u) => u.id === userId);
+      setUsers((prev) => {
+        const next = prev.map((u) => (u.id === userId ? { ...u, ...patch } : u));
+        persistLocalRecord(STORAGE_KEYS.users, next);
+        return next;
+      });
+      if (user && user.id === userId) {
+        const nextUser = { ...user, ...patch };
+        setUser(nextUser);
+        persistLocalRecord(STORAGE_KEYS.user, nextUser);
+      }
+      if (target) {
+        addAuditEntry({
+          actor,
+          action: patch.status ? `User ${patch.status}` : 'User role updated',
+          targetType: 'user',
+          targetId: userId,
+          targetLabel: target.name,
+          details: JSON.stringify(patch),
+        });
+      }
+      pushToast('Account updated', 'success');
+    },
+    [addAuditEntry, appMode, pushToast, user, users]
+  );
+
+  const activateHostProfile = useCallback(
+    (params: {
+      city: string;
+      country: string;
+      bio: string;
+      languages?: string[];
+    }): Host | null => {
+      if (appMode !== 'demo' || !user) return null;
+      if (user.hostId) {
+        const existing = hosts.find((h) => h.id === user.hostId);
+        if (existing) return existing;
+      }
+
+      const newHostId = `host-${Date.now()}`;
+      const slugBase = user.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+      const newHost: Host = {
+        id: newHostId,
+        userId: user.id,
+        slug: `${slugBase || 'host'}-${String(Date.now()).slice(-4)}`,
+        name: user.name,
+        city: params.city.trim() || 'Lisbon',
+        country: params.country.trim() || 'Portugal',
+        joinedYear: new Date().getFullYear(),
+        responseRate: 100,
+        responseTimeHours: 1,
+        languages: params.languages?.length ? params.languages : ['English'],
+        bio: params.bio.trim() || 'Independent host on WonderHost.',
+        avatarUrl: user.avatarUrl || '/images/stays/villa-1.jpg',
+        verifiedDemo: false,
+        planId: 'free',
+        status: 'active',
+      };
+
+      setHosts((prev) => {
+        const next = [newHost, ...prev];
+        persistLocalRecord(STORAGE_KEYS.hosts, next);
+        return next;
+      });
+
+      const nextRoles: UserRole[] = Array.from(
+        new Set<UserRole>([...(user.roles ?? [user.role]), 'host'])
+      );
+      const updatedUser: UserAccount = {
+        ...user,
+        role: user.role === 'admin' ? 'admin' : 'host',
+        roles: nextRoles,
+        hostId: newHostId,
+      };
+
+      setUser(updatedUser);
+      persistLocalRecord(STORAGE_KEYS.user, updatedUser);
+      setUsers((prev) => {
+        const next = prev.map((u) => (u.id === updatedUser.id ? updatedUser : u));
+        persistLocalRecord(STORAGE_KEYS.users, next);
+        return next;
+      });
+
+      addAuditEntry({
+        actor: user.name,
+        action: 'Host storefront activated',
+        targetType: 'host',
+        targetId: newHostId,
+        targetLabel: newHost.name,
+        details: `${newHost.city}, ${newHost.country}`,
+      });
+
+      pushToast(translate(locale, 'hostProfileCreated'), 'success');
+      return newHost;
+    },
+    [addAuditEntry, appMode, hosts, locale, pushToast, user]
+  );
+
+  const updateHostProfile = useCallback(
+    (hostId: string, patch: Partial<Host>, actor = 'Host') => {
+      if (appMode !== 'demo') return;
+      const target = hosts.find((h) => h.id === hostId);
+      setHosts((prev) => {
+        const next = prev.map((h) => (h.id === hostId ? { ...h, ...patch } : h));
+        persistLocalRecord(STORAGE_KEYS.hosts, next);
+        return next;
+      });
+      if (target) {
+        addAuditEntry({
+          actor,
+          action: 'Host profile updated',
+          targetType: 'host',
+          targetId: hostId,
+          targetLabel: patch.name ?? target.name,
+          details: Object.keys(patch).join(', '),
+        });
+      }
+      pushToast('Host profile saved', 'success');
+    },
+    [addAuditEntry, appMode, hosts, pushToast]
+  );
+
+  const properties = useMemo(() => {
+    if (appMode === 'connected') {
+      return connectedProperties;
+    }
+    const combined = [...customProperties, ...SEED_PROPERTIES];
+    return combined.map((p) => {
+      const ov = propertyOverrides[p.id];
+      const merged: Property = ov
+        ? {
+            ...p,
+            ...ov,
+            specialOffer:
+              ov.specialOffer !== undefined ? ov.specialOffer : p.specialOffer,
+            seasonalRates:
+              ov.seasonalRates !== undefined ? ov.seasonalRates : p.seasonalRates,
+          }
+        : p;
+      const ratingStats = computePropertyRating(
+        merged.id,
+        reviews,
+        merged.rating,
+        merged.reviewCount
+      );
+      return {
+        ...merged,
+        rating: ratingStats.rating,
+        reviewCount: ratingStats.reviewCount,
+      };
+    });
+  }, [appMode, connectedProperties, customProperties, propertyOverrides, reviews]);
+
+  const publishedProperties = useMemo(
+    () => properties.filter((p) => p.status === 'published'),
+    [properties]
+  );
+
+  const submitHostProperty = useCallback(
+    (newProp: Property) => {
+      if (appMode !== 'demo') {
+        pushToast('Connected host onboarding API submission is required in connected mode.', 'info');
+        return;
+      }
+      const nextStatus: PropertyStatus =
+        newProp.status === 'draft'
+          ? 'draft'
+          : platformSettings.requireListingApproval
+          ? 'pending_review'
+          : 'published';
+      const propToStore: Property = {
+        ...newProp,
+        status: nextStatus,
+      };
+      setCustomProperties((prev) => {
+        const exists = prev.some((p) => p.id === propToStore.id);
+        const next = exists
+          ? prev.map((p) => (p.id === propToStore.id ? propToStore : p))
+          : [propToStore, ...prev];
+        persistLocalRecord(STORAGE_KEYS.customProperties, next);
+        return next;
+      });
+      addAuditEntry({
+        actor: newProp.hostId,
+        action:
+          nextStatus === 'draft'
+            ? 'Listing draft saved'
+            : nextStatus === 'pending_review'
+            ? 'Listing submitted for review'
+            : 'Listing published',
+        targetType: 'property',
+        targetId: newProp.id,
+        targetLabel: newProp.title,
+        details: `${newProp.city}, ${newProp.country}`,
+      });
+      if (nextStatus === 'pending_review') {
+        pushNotification({
+          roleTarget: 'admin',
+          title: 'New listing submitted for review',
+          body: `${newProp.title} (${newProp.city}, ${newProp.country}) awaits approval.`,
+          href: '/admin',
+          type: 'listing',
+        });
+      }
+    },
+    [addAuditEntry, appMode, platformSettings.requireListingApproval, pushNotification, pushToast]
+  );
+
+  const updatePropertyOverride = useCallback(
+    (
+      propertyId: string,
+      patch: PropertyOverride,
+      auditMeta?: { actor: string; action: string; details: string },
+      actorIsAdmin = false
+    ) => {
+      if (appMode !== 'demo') return;
+      const target = properties.find((p) => p.id === propertyId);
+      if (!target) return;
+
+      let resolvedPatch: PropertyOverride = { ...patch };
+      let triggeredReReview = false;
+
+      if (!actorIsAdmin && patch.status === undefined) {
+        const needsReReview = requiresReReviewOnMaterialEdit(
+          target.status === 'paused' ? 'published' : (target.status as never),
+          {
+            title: target.title,
+            categorySlug: target.category,
+            cityName: target.city,
+            countryName: target.country,
+            maxGuests: target.maxGuests,
+          },
+          {
+            title: patch.title ?? target.title,
+            categorySlug: patch.category ?? target.category,
+            cityName: patch.city ?? target.city,
+            countryName: patch.country ?? target.country,
+            maxGuests: patch.maxGuests ?? target.maxGuests,
+          }
+        );
+        if (needsReReview && platformSettings.requireListingApproval) {
+          resolvedPatch = {
+            ...resolvedPatch,
+            status: 'pending_review',
+            moderationNote: 'Core listing details edited — queued for admin re-review.',
+          };
+          triggeredReReview = true;
+        }
+      }
+
+      setPropertyOverrides((prev) => {
+        const next = {
+          ...prev,
+          [propertyId]: { ...(prev[propertyId] ?? {}), ...resolvedPatch },
+        };
+        persistLocalRecord(STORAGE_KEYS.propertyOverrides, next);
+        return next;
+      });
+
+      if (auditMeta) {
+        addAuditEntry({
+          actor: auditMeta.actor,
+          action: auditMeta.action,
+          targetType: 'property',
+          targetId: propertyId,
+          targetLabel: patch.title ?? target.title,
+          details: triggeredReReview
+            ? `${auditMeta.details} (Returned to review queue after material edit)`
+            : auditMeta.details,
+        });
+      }
+
+      if (triggeredReReview) {
+        pushNotification({
+          roleTarget: 'admin',
+          title: 'Edited listing awaiting re-review',
+          body: `${patch.title ?? target.title} had material details updated by its host.`,
+          href: '/admin',
+          type: 'listing',
+        });
+        pushToast('Listing updated and sent back for review due to material changes.', 'info');
+      } else if (actorIsAdmin && patch.status) {
+        pushNotification({
+          roleTarget: 'host',
+          hostId: target.hostId,
+          title: `Listing status: ${patch.status.replace('_', ' ')}`,
+          body: `${target.title}${patch.moderationNote ? ` — ${patch.moderationNote}` : ''}`,
+          href: '/host/dashboard',
+          type: 'listing',
+        });
+      }
+    },
+    [addAuditEntry, appMode, platformSettings.requireListingApproval, properties, pushNotification, pushToast]
+  );
+
+  const addDemoReservation = useCallback(
+    (res: Reservation) => {
+      if (appMode === 'connected') {
+        setReservations((prev) => [res, ...prev]);
+        return;
+      }
+      setReservations((prev) => {
+        const next = [res, ...prev];
+        persistLocalRecord(STORAGE_KEYS.reservations, next);
+        return next;
+      });
+      pushNotification({
+        roleTarget: 'host',
+        hostId: res.hostId,
+        title: `New reservation request: ${res.propertyTitle}`,
+        body: `${res.guestName} requested ${res.checkIn} to ${res.checkOut} (${res.nights} nights).`,
+        href: '/host/dashboard',
+        type: 'reservation',
+      });
+      addAuditEntry({
+        actor: res.guestName,
+        action: 'Reservation request submitted',
+        targetType: 'reservation',
+        targetId: res.id,
+        targetLabel: `${res.propertyTitle} (${res.guestName})`,
+        details: `${res.checkIn} → ${res.checkOut}`,
+      });
+    },
+    [addAuditEntry, appMode, pushNotification]
+  );
+
+  const transitionReservation = useCallback(
+    (reservationId: string, nextStatus: ReservationStatus, actor = 'Host'): boolean => {
+      if (appMode === 'connected') {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return false;
+        const repo = new SupabaseMarketplaceRepository(supabase);
+        void repo
+          .transitionReservationStatus({ reservationId, nextStatus })
+          .then((res) => {
+            if (!res.ok) {
+              pushToast(res.error, 'error');
+              return;
+            }
+            setReservations((prev) =>
+              prev.map((r) =>
+                r.id === reservationId ? { ...r, status: res.data.status } : r
+              )
+            );
+            pushToast(`Reservation marked ${res.data.status}`, 'success');
+          });
+        return true;
+      }
+
+      const target = reservations.find((r) => r.id === reservationId);
+      if (!target) return false;
+
+      const check = canAcceptOrConfirmReservation({
+        reservation: target,
+        nextStatus,
+        blockedDates,
+        allReservations: reservations,
+      });
+
+      if (!check.ok) {
+        pushToast(check.reason, 'error');
+        return false;
+      }
+
+      setReservations((prev) => {
+        const next = prev.map((r) =>
+          r.id === reservationId ? { ...r, status: nextStatus } : r
+        );
+        persistLocalRecord(STORAGE_KEYS.reservations, next);
+        return next;
+      });
+
+      addAuditEntry({
+        actor,
+        action: `Reservation ${nextStatus}`,
+        targetType: 'reservation',
+        targetId: reservationId,
+        targetLabel: `${target.propertyTitle} (${target.guestName})`,
+        details: `Transitioned to ${nextStatus}`,
+      });
+
+      if (nextStatus === 'cancelled') {
+        pushNotification({
+          roleTarget: 'host',
+          hostId: target.hostId,
+          title: `Reservation cancelled: ${target.propertyTitle}`,
+          body: `${target.guestName} cancelled request for ${target.checkIn} → ${target.checkOut}.`,
+          href: '/host/dashboard',
+          type: 'reservation',
+        });
+      } else {
+        pushNotification({
+          userId: target.guestId,
+          roleTarget: 'traveler',
+          title: `Reservation ${nextStatus}: ${target.propertyTitle}`,
+          body:
+            nextStatus === 'completed'
+              ? `Your stay is complete. You can now leave a review for ${target.propertyTitle}.`
+              : `Your dates ${target.checkIn} → ${target.checkOut} were marked ${nextStatus}.`,
+          href: '/account/trips',
+          type: nextStatus === 'completed' ? 'review' : 'reservation',
+        });
+      }
+
+      pushToast(`Reservation marked ${nextStatus}`, 'success');
+      return true;
+    },
+    [addAuditEntry, appMode, blockedDates, pushNotification, pushToast, reservations]
+  );
+
+  const toggleBlockedDate = useCallback(
+    (propertyId: string, date: string, reason = 'Host block') => {
+      if (appMode !== 'demo') return;
+      setBlockedDates((prev) => {
+        const exists = prev.some((b) => b.propertyId === propertyId && b.date === date);
+        const next = exists
+          ? prev.filter((b) => !(b.propertyId === propertyId && b.date === date))
+          : [...prev, { id: `blk-${Date.now()}-${date}`, propertyId, date, reason }];
+        persistLocalRecord(STORAGE_KEYS.blockedDates, next);
+        return next;
+      });
+    },
+    [appMode]
+  );
+
+  const addReview = useCallback(
+    (params: {
+      propertyId: string;
+      reservationId: string;
+      rating: number;
+      authorLocation: string;
+      comment: string;
+    }): { ok: true } | { ok: false; error: string } => {
+      if (appMode !== 'demo') {
+        return { ok: false, error: 'Review persistence requires database connection.' };
+      }
+      const res = reservations.find((r) => r.id === params.reservationId);
+      if (!res || res.propertyId !== params.propertyId) {
+        return { ok: false, error: 'Matching completed stay not found.' };
+      }
+      if (!isReservationEligibleForReview(res, reviews, user?.email, user?.id)) {
+        return {
+          ok: false,
+          error: 'Only completed stays without an existing review can be reviewed.',
+        };
+      }
+      const newReview: Review = {
+        id: `rev-${Date.now()}`,
+        propertyId: params.propertyId,
+        reservationId: params.reservationId,
+        userId: user?.id,
+        authorName: user?.name ?? res.guestName,
+        authorLocation: params.authorLocation.trim(),
+        rating: Math.min(5, Math.max(1, Number(params.rating))),
+        date: new Date().toISOString().slice(0, 10),
+        comment: params.comment.trim(),
+      };
+      setReviews((prev) => {
+        const next = [newReview, ...prev];
+        persistLocalRecord(STORAGE_KEYS.reviews, next);
+        return next;
+      });
+      pushNotification({
+        roleTarget: 'host',
+        hostId: res.hostId,
+        title: `New ${newReview.rating}★ review on ${res.propertyTitle}`,
+        body: `${newReview.authorName}: "${newReview.comment.slice(0, 80)}"`,
+        href: `/stays/${res.propertySlug}`,
+        type: 'review',
+      });
+      pushToast(translate(locale, 'reviewSubmitted'), 'success');
+      return { ok: true };
+    },
+    [appMode, locale, pushNotification, pushToast, reservations, reviews, user]
+  );
+
+  const reportReview = useCallback(
+    (reviewId: string, reason: string) => {
+      if (appMode !== 'demo') {
+        pushToast('Review reporting requires database persistence.', 'info');
+        return;
+      }
+      setReviews((prev) => {
+        const next = prev.map((r) =>
+          r.id === reviewId ? { ...r, reported: true, reportReason: reason } : r
+        );
+        persistLocalRecord(STORAGE_KEYS.reviews, next);
+        return next;
+      });
+      pushNotification({
+        roleTarget: 'admin',
+        title: 'Review flagged for moderation',
+        body: reason,
+        href: '/admin',
+        type: 'review',
+      });
+      pushToast(translate(locale, 'reportSubmitted'), 'info');
+    },
+    [appMode, locale, pushNotification, pushToast]
+  );
+
+  const resolveReportedReview = useCallback(
+    (reviewId: string, action: 'dismiss' | 'remove', actor: string) => {
+      if (appMode !== 'demo') return;
+      const target = reviews.find((r) => r.id === reviewId);
+      setReviews((prev) => {
+        const next =
+          action === 'remove'
+            ? prev.filter((r) => r.id !== reviewId)
+            : prev.map((r) =>
+                r.id === reviewId ? { ...r, reported: false, reportReason: undefined } : r
+              );
+        persistLocalRecord(STORAGE_KEYS.reviews, next);
+        return next;
+      });
+      if (target) {
+        addAuditEntry({
+          actor,
+          action: action === 'remove' ? 'Review removed' : 'Report dismissed',
+          targetType: 'review',
+          targetId: reviewId,
+          targetLabel: `${target.authorName} on ${target.propertyId}`,
+          details: target.reportReason ?? 'Moderation action',
+        });
+      }
+    },
+    [addAuditEntry, appMode, reviews]
+  );
+
+  const sendMessage = useCallback(
+    (params: {
+      propertyId: string;
+      propertyTitle: string;
+      hostId: string;
+      hostName: string;
+      text: string;
+      sender: 'guest' | 'host';
+      guestId?: string;
+      guestEmail?: string;
+      guestName?: string;
+    }) => {
+      if (appMode !== 'demo') {
+        pushToast('Connected messaging inbox is planned for Phase 2B.', 'info');
+        return;
+      }
+      const resolvedGuestName = params.guestName ?? user?.name ?? 'Guest traveler';
+      const resolvedGuestId = params.guestId ?? user?.id;
+      const resolvedGuestEmail = params.guestEmail ?? user?.email;
+      const now = new Date().toISOString();
+
+      setThreads((prev) => {
+        const existingIdx = prev.findIndex(
+          (th) =>
+            th.propertyId === params.propertyId &&
+            th.hostId === params.hostId &&
+            (!resolvedGuestEmail ||
+              !th.guestEmail ||
+              th.guestEmail.toLowerCase() === resolvedGuestEmail.toLowerCase())
+        );
+        const msg = {
+          id: `msg-${Date.now()}`,
+          sender: params.sender,
+          senderName: params.sender === 'host' ? params.hostName : resolvedGuestName,
+          text: params.text,
+          sentAt: now,
+        };
+        let next: MessageThread[];
+        if (existingIdx >= 0) {
+          next = prev.map((th, i) =>
+            i === existingIdx
+              ? { ...th, updatedAt: now, messages: [...th.messages, msg] }
+              : th
+          );
+        } else {
+          next = [
+            {
+              id: `thread-${Date.now()}`,
+              propertyId: params.propertyId,
+              propertyTitle: params.propertyTitle,
+              hostId: params.hostId,
+              hostName: params.hostName,
+              guestId: resolvedGuestId,
+              guestEmail: resolvedGuestEmail,
+              guestName: resolvedGuestName,
+              updatedAt: now,
+              messages: [msg],
+            },
+            ...prev,
+          ];
+        }
+        persistLocalRecord(STORAGE_KEYS.threads, next);
+        return next;
+      });
+
+      if (params.sender === 'guest') {
+        pushNotification({
+          roleTarget: 'host',
+          hostId: params.hostId,
+          title: `New message about ${params.propertyTitle}`,
+          body: `${resolvedGuestName}: ${params.text.slice(0, 75)}`,
+          href: '/host/dashboard',
+          type: 'message',
+        });
+      } else {
+        pushNotification({
+          userId: resolvedGuestId,
+          roleTarget: 'traveler',
+          title: `Reply from ${params.hostName}`,
+          body: `${params.propertyTitle}: ${params.text.slice(0, 75)}`,
+          href: '/account/trips',
+          type: 'message',
+        });
+      }
+
+      pushToast('Message sent', 'success');
+    },
+    [appMode, pushNotification, pushToast, user?.email, user?.id, user?.name]
+  );
+
+  const updatePlatformSettings = useCallback(
+    (patch: Partial<PlatformSettings>, actor = 'Platform Moderator') => {
+      if (appMode !== 'demo') return;
+      setPlatformSettings((prev) => {
+        const next: PlatformSettings = { ...prev, ...patch };
+        persistLocalRecord(STORAGE_KEYS.platformSettings, next);
+        return next;
+      });
+      addAuditEntry({
+        actor,
+        action: 'Platform configuration updated',
+        targetType: 'platform',
+        targetId: 'platform-settings',
+        targetLabel: 'WonderHost settings',
+        details: Object.keys(patch).join(', '),
+      });
+      pushToast('Platform settings saved', 'success');
+    },
+    [addAuditEntry, appMode, pushToast]
+  );
+
+  const submitContactInquiry = useCallback(
+    (params: { name: string; email: string; message: string }) => {
+      const inquiry: ContactInquiry = {
+        id: `inq-${Date.now()}`,
+        name: params.name.trim(),
+        email: params.email.trim(),
+        message: params.message.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      setContactInquiries((prev) => {
+        const next = [inquiry, ...prev].slice(0, 50);
+        persistLocalRecord(STORAGE_KEYS.contactInquiries, next);
+        return next;
+      });
+      pushNotification({
+        roleTarget: 'admin',
+        title: `Contact inquiry from ${inquiry.name}`,
+        body: inquiry.message.slice(0, 90),
+        href: '/admin',
+        type: 'system',
+      });
+      pushToast(translate(locale, 'contactSuccessNotice'), 'success');
+    },
+    [locale, pushNotification, pushToast]
+  );
+
+  const requestExpandSearch = useCallback(() => {
+    setExpandSearchRequestSeq((s) => s + 1);
+  }, []);
+
+  const value: AppContextValue = {
+    hydrated,
+    appMode,
+    supabaseConfigured,
+    connectedError,
+    locale,
+    setLocale,
+    t,
+    currency,
+    setCurrency,
+    formatPrice,
+    favorites,
+    toggleFavorite,
+    isFavorite,
+    savedSearches,
+    saveSearch,
+    removeSavedSearch,
+    recentlyViewed,
+    recordPropertyView,
+    user,
+    users,
+    signInDemo,
+    signInWithCredentials,
+    registerAccount,
+    signOutDemo,
+    updateUserProfile,
+    updateUserStatusOrRole,
+    activateHostProfile,
+    hosts: appMode === 'demo' ? hosts : [],
+    updateHostProfile,
+    properties,
+    publishedProperties,
+    submitHostProperty,
+    updatePropertyOverride,
+    reservations,
+    addDemoReservation,
+    transitionReservation,
+    blockedDates,
+    toggleBlockedDate,
+    reviews,
+    addReview,
+    reportReview,
+    resolveReportedReview,
+    threads,
+    sendMessage,
+    notifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    platformSettings,
+    updatePlatformSettings,
+    contactInquiries,
+    submitContactInquiry,
+    auditLog,
+    addAuditEntry,
+    toasts,
+    pushToast,
+    dismissToast,
+    compactHeaderSearchActive,
+    setCompactHeaderSearchActive,
+    headerSearchValue,
+    setHeaderSearchValue,
+    expandSearchRequestSeq,
+    requestExpandSearch,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+}

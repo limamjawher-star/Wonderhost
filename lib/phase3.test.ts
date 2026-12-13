@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SEED_PROPERTIES } from '../data/properties';
+import { SEED_RESERVATIONS } from '../data/reservations';
+import { SEED_REVIEWS } from '../data/reviews';
+import type { Property, Reservation, Review } from '../data/types';
+import { requiresReReviewOnMaterialEdit } from './lifecycle';
+import { movePhoto, removePhotoAt, setCoverPhoto } from './photos';
+import { calculateStayQuote, getNightlyRateForDate } from './pricing';
+import {
+  canAcceptOrConfirmReservation,
+  computeHostAnalytics,
+  computePropertyRating,
+  isReservationEligibleForReview,
+} from './reservations';
+
+test('seasonal nightly pricing adjusts mixed regular and seasonal nights', () => {
+  const baseProp: Property = {
+    ...SEED_PROPERTIES[0],
+    baseNightlyMinor: 10000,
+    specialOffer: undefined,
+    seasonalRates: [
+      {
+        id: 'sr-summer',
+        label: 'Peak Summer',
+        startDate: '2027-07-10',
+        endDate: '2027-07-15',
+        nightlyMinor: 15000,
+      },
+    ],
+  };
+
+  assert.equal(getNightlyRateForDate(baseProp, '2027-07-09'), 10000);
+  assert.equal(getNightlyRateForDate(baseProp, '2027-07-10'), 15000);
+  assert.equal(getNightlyRateForDate(baseProp, '2027-07-15'), 15000);
+
+  // 2 regular nights (July 8, 9 = 20000) + 2 seasonal nights (July 10, 11 = 30000) = 50000
+  const quoteRes = calculateStayQuote({
+    property: baseProp,
+    checkIn: '2027-07-08',
+    checkOut: '2027-07-12',
+    adults: 2,
+    children: 0,
+    blockedDates: [],
+    reservations: [],
+    todayOverride: '2027-07-01',
+  });
+  assert.equal(quoteRes.ok, true);
+  if (quoteRes.ok) {
+    assert.equal(quoteRes.quote.nights, 4);
+    assert.equal(quoteRes.quote.baseSubtotalMinor, 50000);
+    assert.equal(quoteRes.quote.nightlyRateMinor, 12500);
+  }
+});
+
+test('canAcceptOrConfirmReservation blocks overlapping accepted reservations while excluding self', () => {
+  const confirmed: Reservation = {
+    ...SEED_RESERVATIONS[0],
+    id: 'res-confirmed-1',
+    propertyId: 'prop-1',
+    checkIn: '2027-08-10',
+    checkOut: '2027-08-14',
+    status: 'confirmed',
+  };
+  const overlappingPending: Reservation = {
+    ...SEED_RESERVATIONS[0],
+    id: 'res-pending-overlap',
+    propertyId: 'prop-1',
+    checkIn: '2027-08-12',
+    checkOut: '2027-08-16',
+    status: 'pending',
+  };
+  const clearPending: Reservation = {
+    ...SEED_RESERVATIONS[0],
+    id: 'res-pending-clear',
+    propertyId: 'prop-1',
+    checkIn: '2027-08-20',
+    checkOut: '2027-08-23',
+    status: 'pending',
+  };
+
+  const blockedCheck = canAcceptOrConfirmReservation({
+    reservation: overlappingPending,
+    nextStatus: 'accepted',
+    blockedDates: [],
+    allReservations: [confirmed, overlappingPending],
+  });
+  assert.equal(blockedCheck.ok, false);
+
+  const clearCheck = canAcceptOrConfirmReservation({
+    reservation: clearPending,
+    nextStatus: 'accepted',
+    blockedDates: [],
+    allReservations: [confirmed, clearPending],
+  });
+  assert.equal(clearCheck.ok, true);
+});
+
+test('review eligibility and dynamic property rating computation', () => {
+  const completedRes = SEED_RESERVATIONS.find((r) => r.status === 'completed');
+  assert.ok(completedRes, 'Seed dataset should include a completed reservation');
+
+  const eligibleBefore = isReservationEligibleForReview(
+    completedRes,
+    SEED_REVIEWS,
+    completedRes.guestEmail,
+    completedRes.guestId
+  );
+  assert.equal(eligibleBefore, true);
+
+  const newReview: Review = {
+    id: 'rev-test-1',
+    propertyId: completedRes.propertyId,
+    reservationId: completedRes.id,
+    userId: completedRes.guestId,
+    authorName: completedRes.guestName,
+    authorLocation: 'Tunis, Tunisia',
+    rating: 5,
+    date: '2026-12-13',
+    comment: 'Exceptional stay with clean architecture and responsive hosting.',
+  };
+
+  const eligibleAfter = isReservationEligibleForReview(
+    completedRes,
+    [newReview, ...SEED_REVIEWS],
+    completedRes.guestEmail,
+    completedRes.guestId
+  );
+  assert.equal(eligibleAfter, false);
+
+  const ratingStats = computePropertyRating(
+    completedRes.propertyId,
+    [newReview, ...SEED_REVIEWS],
+    4.5,
+    1
+  );
+  assert.ok(ratingStats.reviewCount >= 1);
+  assert.ok(ratingStats.rating > 0 && ratingStats.rating <= 5);
+});
+
+test('computeHostAnalytics reports $0 collected revenue honestly alongside reservation quote value', () => {
+  const analytics = computeHostAnalytics('host-4', SEED_PROPERTIES, SEED_RESERVATIONS);
+  assert.equal(analytics.collectedRevenueMinor, 0);
+  assert.ok(analytics.pendingRequests >= 1);
+  const host1Analytics = computeHostAnalytics('host-1', SEED_PROPERTIES, SEED_RESERVATIONS);
+  assert.equal(host1Analytics.collectedRevenueMinor, 0);
+  assert.ok(host1Analytics.reservationValueMinor > 0);
+  assert.equal(host1Analytics.totalRevenueMinor, host1Analytics.reservationValueMinor);
+});
+
+test('photo ordering helpers move, promote cover, and remove items cleanly', () => {
+  const list = ['a.jpg', 'b.jpg', 'c.jpg'];
+  assert.deepEqual(movePhoto(list, 1, 0), ['b.jpg', 'a.jpg', 'c.jpg']);
+  assert.deepEqual(setCoverPhoto(list, 2), ['c.jpg', 'a.jpg', 'b.jpg']);
+  assert.deepEqual(removePhotoAt(list, 1), ['a.jpg', 'c.jpg']);
+});
+
+test('material edits to published properties require re-review', () => {
+  const changed = requiresReReviewOnMaterialEdit(
+    'published',
+    { title: 'Villa A', categorySlug: 'villa', cityName: 'Tunis', countryName: 'Tunisia', maxGuests: 4 },
+    { title: 'Villa B', categorySlug: 'villa', cityName: 'Tunis', countryName: 'Tunisia', maxGuests: 4 }
+  );
+  assert.equal(changed, true);
+
+  const minorOnly = requiresReReviewOnMaterialEdit(
+    'published',
+    { title: 'Villa A', categorySlug: 'villa', cityName: 'Tunis', countryName: 'Tunisia', maxGuests: 4 },
+    { title: 'Villa A', categorySlug: 'villa', cityName: 'Tunis', countryName: 'Tunisia', maxGuests: 4 }
+  );
+  assert.equal(minorOnly, false);
+});

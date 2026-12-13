@@ -1,0 +1,6 @@
+{
+  "name": "WonderHost",
+  "description": "Wonderful stays. Everywhere. International vacation rental marketplace and host management platform (local demo).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
