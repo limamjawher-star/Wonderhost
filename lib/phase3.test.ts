@@ -218,3 +218,25 @@ test('seasonal dates cannot overlap and expired offers do not discount bookings'
   assert.equal(validateSeasonalRates([rate, {...rate, id: 'r2', startDate: '2027-01-06', endDate: '2027-01-10'}]), true);
   assert.equal(activeOfferDiscount({...SEED_PROPERTIES[0], specialOffer: { label: 'Expired', discountPercent: 30, validUntil: '2026-01-01' }}, '2027-01-01'), 0);
 });
+
+
+test('search rejects invalid URL enum values and fractional counts, and normalizes destination accents', async () => {
+  const { searchParamsToFilterState, getDestinationSuggestions } = await import('./filters');
+  const parsed = searchParamsToFilterState(new URLSearchParams('category=bad&sort=bad&experience=bad&adults=2.5&amenities=wifi,wifi,bad'));
+  assert.equal(parsed.category, 'all');
+  assert.equal(parsed.sort, 'recommended');
+  assert.equal(parsed.experience, '');
+  assert.equal(parsed.adults, 1);
+  assert.deepEqual(parsed.amenities, ['wifi']);
+  const property = { ...SEED_PROPERTIES[0], city: 'São Paulo', country: 'Brazil' };
+  assert.equal(filterProperties([property], {...DEFAULT_FILTER_STATE, destination: 'Sao Paulo, Brazil'}).length, 1);
+  assert.equal(getDestinationSuggestions([property], 'Sao Paulo, Brazil').length, 1);
+});
+
+test('half-open availability checks protect long existing stays and reject malformed reservation dates', async () => {
+  const { hasBlockedOverlap } = await import('./dates');
+  const reservation = { ...SEED_RESERVATIONS[0], status: 'accepted' as const, checkIn: '2027-01-01', checkOut: '2028-03-01' };
+  assert.equal(hasBlockedOverlap(reservation.propertyId, '2027-12-01', '2027-12-05', [], [reservation]), true);
+  assert.equal(hasBlockedOverlap(reservation.propertyId, '2028-03-01', '2028-03-05', [], [reservation]), false);
+  assert.equal(canAcceptOrConfirmReservation({ reservation: {...reservation, status:'pending', checkIn:'2027-03-05', checkOut:'2027-03-01'}, nextStatus:'accepted', blockedDates:[], allReservations:[] }).ok, false);
+});

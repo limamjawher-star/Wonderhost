@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+      - run: node scripts/verify-repository.mjs
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bunx --no-install tsc --noEmit
@@ -27,7 +28,10 @@ jobs:
       - name: Production server smoke test
         run: |
           set -euo pipefail
-          bun run start -- --hostname 127.0.0.1 --port 3000 > /tmp/wonderhost-server.log 2>&1 &
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js > /tmp/wonderhost-server.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; cat /tmp/wonderhost-server.log' EXIT
           for attempt in $(seq 1 30); do
@@ -42,3 +46,5 @@ jobs:
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/reservations)" = 503
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-local-browser.mjs
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-pwa.mjs
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-discovery.mjs

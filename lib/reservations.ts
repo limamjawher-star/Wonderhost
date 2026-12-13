@@ -1,5 +1,5 @@
 import type { BlockedDate, Property, Reservation, ReservationStatus, Review } from '@/data/types';
-import { hasBlockedOverlap, eachNight } from './dates';
+import { hasBlockedOverlap, eachNight, diffNights, MAX_STAY_NIGHTS } from './dates';
 import { convertMinorUnits } from './currency';
 
 export const ALLOWED_RESERVATION_TRANSITIONS: Record<
@@ -35,6 +35,8 @@ export function canAcceptOrConfirmReservation(params: {
     };
   }
   if (nextStatus === 'accepted' || nextStatus === 'confirmed') {
+    const nights = diffNights(reservation.checkIn, reservation.checkOut);
+    if (nights <= 0 || nights > MAX_STAY_NIGHTS) return { ok: false, reason: 'Invalid reservation dates.' };
     const overlap = hasBlockedOverlap(
       reservation.propertyId,
       reservation.checkIn,

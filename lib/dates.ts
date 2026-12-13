@@ -91,12 +91,11 @@ export function hasBlockedOverlap(
   reservations: Reservation[],
   excludeReservationId?: string
 ): boolean {
-  const unavailable = getUnavailableNightsSet(
-    propertyId,
-    blockedDates,
-    reservations,
-    excludeReservationId
-  );
-  const nights = eachNight(checkIn, checkOut);
-  return nights.some((n) => unavailable.has(n));
+  const nights = diffNights(checkIn, checkOut);
+  if (nights <= 0 || nights > MAX_STAY_NIGHTS) return false;
+  // Compare half-open date intervals directly: no per-night arrays on search.
+  if (blockedDates.some(b => b.propertyId === propertyId && b.date >= checkIn && b.date < checkOut)) return true;
+  return reservations.some(r => r.propertyId === propertyId && r.id !== excludeReservationId &&
+    (r.status === 'accepted' || r.status === 'confirmed') &&
+    r.checkIn < checkOut && checkIn < r.checkOut && diffNights(r.checkIn, r.checkOut) > 0);
 }

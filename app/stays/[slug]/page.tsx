@@ -8,7 +8,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const prop = SEED_PROPERTIES.find((p) => p.slug === slug);
+  const prop = SEED_PROPERTIES.find((p) => p.slug === slug && p.status === 'published');
   if (!prop) {
     return {
       title: 'Stay details',

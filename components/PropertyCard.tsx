@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Heart, Star } from 'lucide-react';
 import type { Property } from '@/data/types';
 import { useApp } from '@/i18n/context';
-import { getEffectiveNightlyMinor } from '@/lib/pricing';
+import { activeOfferDiscount, getEffectiveNightlyMinor } from '@/lib/pricing';
 import { StayImage } from './StayImage';
 
 interface PropertyCardProps {
@@ -21,6 +21,7 @@ export function PropertyCard({ property, priority = false }: PropertyCardProps) 
   const fav = isFavorite(property.id);
   const images = property.images.length > 0 ? property.images : [''];
   const effectiveMinor = getEffectiveNightlyMinor(property);
+  const offerPercent = activeOfferDiscount(property);
 
   const goPrev = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -160,9 +161,9 @@ export function PropertyCard({ property, priority = false }: PropertyCardProps) 
             </span>
             <span className="text-wh-muted"> {t('perNight')}</span>
           </p>
-          {property.specialOffer && (
+          {offerPercent > 0 && (
             <span className="text-xs font-semibold text-wh-coral">
-              {t('offerOff', { percent: property.specialOffer.discountPercent })}
+              {t('offerOff', { percent: offerPercent })}
             </span>
           )}
         </div>

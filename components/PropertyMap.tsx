@@ -25,7 +25,7 @@ export function PropertyMap({ properties, heightClass = 'h-[520px]' }: PropertyM
       mapRef.current = null;
     }
 
-    const first = properties[0];
+    const first = properties.find(p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180);
     const center: [number, number] = first ? [first.lat, first.lng] : [36.7785, 8.6869];
 
     const map = L.map(containerRef.current, {
@@ -43,6 +43,7 @@ export function PropertyMap({ properties, heightClass = 'h-[520px]' }: PropertyM
     const bounds: [number, number][] = [];
 
     for (const p of properties) {
+      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng) || Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180) continue;
       bounds.push([p.lat, p.lng]);
       const priceStr = formatPrice(getEffectiveNightlyMinor(p), p.currencyCode);
       const icon = L.divIcon({
@@ -53,13 +54,21 @@ export function PropertyMap({ properties, heightClass = 'h-[520px]' }: PropertyM
       });
 
       const marker = L.marker([p.lat, p.lng], { icon }).addTo(map);
-      marker.bindPopup(
-        `<div style="font-family:sans-serif;min-width:170px;">
-          <div style="font-weight:700;color:#172B4D;margin-bottom:2px;">${p.title}</div>
-          <div style="font-size:12px;color:#667085;margin-bottom:6px;">${p.city}, ${p.country}</div>
-          <a href="/stays/${p.slug}" style="font-size:12px;font-weight:600;color:#FF595E;text-decoration:underline;">View stay →</a>
-        </div>`
-      );
+      // Use DOM text nodes, never interpolate host-supplied content into HTML.
+      const popup = document.createElement('div');
+      popup.style.cssText = 'font-family:sans-serif;min-width:170px;';
+      const title = document.createElement('div');
+      title.style.cssText = 'font-weight:700;color:#172B4D;margin-bottom:2px;';
+      title.textContent = p.title;
+      const location = document.createElement('div');
+      location.style.cssText = 'font-size:12px;color:#667085;margin-bottom:6px;';
+      location.textContent = p.city + ', ' + p.country;
+      const link = document.createElement('a');
+      link.href = '/stays/' + encodeURIComponent(p.slug);
+      link.style.cssText = 'font-size:12px;font-weight:600;color:#FF595E;text-decoration:underline;';
+      link.textContent = 'View stay →';
+      popup.append(title, location, link);
+      marker.bindPopup(popup);
     }
 
     if (bounds.length > 1) {

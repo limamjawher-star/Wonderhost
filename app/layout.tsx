@@ -1,4 +1,6 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { PwaRegistration } from '@/components/PwaRegistration';
+import { configuredSiteOrigin } from '@/lib/site-origin';
 import { Cormorant_Garamond, Manrope } from 'next/font/google';
 import './globals.css';
 import { AppProvider } from '@/i18n/context';
@@ -21,7 +23,13 @@ const manrope = Manrope({
   display: 'swap',
 });
 
+export const viewport: Viewport = { themeColor: '#172B4D' };
+
 export const metadata: Metadata = {
+  metadataBase: configuredSiteOrigin(),
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'WonderHost', statusBarStyle: 'default' },
+  icons: { apple: '/pwa/icon-192.png' },
   title: {
     default: 'WonderHost — Wonderful stays. Everywhere.',
     template: '%s | WonderHost',
@@ -56,6 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Footer />
           <MobileBottomNav />
           <ToastRegion />
+          <PwaRegistration />
         </AppProvider>
       </body>
     </html>

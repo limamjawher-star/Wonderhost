@@ -6,9 +6,10 @@ import type {
   PropertyCategory,
   Reservation,
 } from '@/data/types';
+import { AMENITIES, EXPERIENCE_TAGS, PROPERTY_CATEGORIES } from '@/config/platform';
 import { diffNights, getTodayIsoInTimezone, hasBlockedOverlap, MAX_STAY_NIGHTS } from './dates';
 import { convertMinorUnits } from './currency';
-import { getEffectiveNightlyMinor } from './pricing';
+import { activeOfferDiscount, getEffectiveNightlyMinor } from './pricing';
 
 export type SortOption =
   | 'recommended'
@@ -68,17 +69,18 @@ export function searchParamsToFilterState(params: URLSearchParams): FilterState 
   const numOrDefault = (val: string | null, fallback: number) => {
     if (!val) return fallback;
     const n = Number(val);
-    return Number.isFinite(n) && n >= 0 ? n : fallback;
+    return Number.isSafeInteger(n) && n >= 0 ? Math.min(n, 100) : fallback;
   };
 
   const amenitiesParam = params.get('amenities');
   const amenities = amenitiesParam
-    ? (amenitiesParam.split(',').filter(Boolean) as AmenityKey[])
+    ? Array.from(new Set(amenitiesParam.split(',').filter((value): value is AmenityKey => AMENITIES.some(item => item.id === value))))
     : [];
 
-  const category = (params.get('category') as PropertyCategory | 'all') || 'all';
-  const experience = (params.get('experience') as ExperienceTag | '') || '';
-  const sort = (params.get('sort') as SortOption) || 'recommended';
+  const category = PROPERTY_CATEGORIES.find(item => item.id === params.get('category'))?.id ?? 'all';
+  const experience = EXPERIENCE_TAGS.find(item => item.id === params.get('experience'))?.id ?? '';
+  const sorts: SortOption[] = ['recommended', 'price_asc', 'price_desc', 'rating_desc', 'newest'];
+  const sort = sorts.find(value => value === params.get('sort')) ?? 'recommended';
 
   return {
     destination: params.get('destination') ?? '',
@@ -125,13 +127,17 @@ export function filterStateToSearchParams(state: FilterState): string {
   return params.toString();
 }
 
+function normalizeDestination(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
 export function filterProperties(
   properties: Property[],
   filters: FilterState,
   blockedDates: BlockedDate[] = [],
   reservations: Reservation[] = []
 ): Property[] {
-  const destinationTerms = filters.destination.toLowerCase().split(',').map((term) => term.trim()).filter(Boolean);
+  const destinationTerms = filters.destination.split(',').map(normalizeDestination).filter(Boolean);
   const requestedGuests = Math.max(
     filters.minGuests,
     filters.adults + filters.children
@@ -143,12 +149,12 @@ export function filterProperties(
     if (p.status !== 'published') return false;
 
     if (destinationTerms.length) {
-      const hay = `${p.city} ${p.region} ${p.country} ${p.title}`.toLowerCase();
+      const hay = normalizeDestination(`${p.city} ${p.region} ${p.country} ${p.title}`);
       if (!destinationTerms.every((term) => hay.includes(term))) return false;
     }
 
     if (filters.category !== 'all' && p.category !== filters.category) return false;
-    if (filters.experience && !p.experienceTags.includes(filters.experience)) return false;
+    if (filters.experience === 'last_minute' ? activeOfferDiscount(p) <= 0 : filters.experience && !p.experienceTags.includes(filters.experience)) return false;
     if (filters.selectOnly && !p.selected) return false;
 
     const effectiveUsd = convertMinorUnits(getEffectiveNightlyMinor(p), p.currencyCode, 'USD') / 100;
@@ -221,16 +227,14 @@ export function getDestinationSuggestions(
     }
   }
 
-  const q = query.trim().toLowerCase();
+  const terms = query.split(',').map(normalizeDestination).filter(Boolean);
   const items = Array.from(map.values());
-  if (!q) return items.slice(0, 8);
+  if (!terms.length) return items.slice(0, 8);
   return items
-    .filter(
-      (item) =>
-        item.city.toLowerCase().includes(q) ||
-        item.region.toLowerCase().includes(q) ||
-        item.country.toLowerCase().includes(q)
-    )
+    .filter((item) => {
+      const hay = normalizeDestination(item.label + ' ' + item.region);
+      return terms.every(term => hay.includes(term));
+    })
     .slice(0, 8);
 }
 
