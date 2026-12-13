@@ -31,3 +31,8 @@
 - Install metadata and static offline fallback; network-only navigation with no private data caching.
 - On-demand filters, reduced image preloading and responsive image sizes; prevent indexing sample catalog.
 - Verify with production build, existing browser workflows and targeted PWA checks. Real-device install, advanced offline functionality and performance measurements are separate certification steps.
+
+## Functional certification and cleanup
+- Verify the standalone deployment output, existing traveler/host/admin journeys and real transport interruption recovery.
+- Remove unused development packages and duplicate assets; preserve the original public photography.
+- Measure production bundle and browser performance separately from field Core Web Vitals. Keep indexing and hosted services inactive.
