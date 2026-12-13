@@ -104,6 +104,7 @@ export default function HostOnboardingPage() {
     appMode,
     platformSettings,
     publishedProperties,
+    hosts,
     user,
     pushToast,
   } = useApp();
@@ -277,7 +278,7 @@ export default function HostOnboardingPage() {
     );
   };
 
-  if (!hydrated || !user?.hostId || user.status === 'suspended' ) {
+  if (!hydrated || !user?.hostId || user.status === 'suspended' || (appMode==='connected' && (!user.roles?.includes('host') || !hosts.some(h=>h.id===user.hostId && h.status!=='suspended')))) {
     return <div className="max-w-2xl mx-auto px-4 py-14"><h1 className="font-serif-display text-3xl font-bold text-wh-navy">Host onboarding</h1><p className="text-sm text-wh-muted mt-4">{!hydrated ? 'Loading your workspace…' : 'Sign in with an active host profile to create a listing.'}</p><Link href={user ? '/host/dashboard' : '/auth/signin?next=%2Fhost%2Fonboarding'} className="inline-flex mt-5 px-5 py-2.5 rounded-full bg-wh-navy text-wh-white text-xs font-semibold">{user ? 'Host dashboard' : t('navSignIn')}</Link></div>;
   }
   if (submittedProp) {
@@ -295,7 +296,7 @@ export default function HostOnboardingPage() {
               : 'Submitted for review'}
           </h1>
           <p className="text-sm text-wh-muted leading-relaxed">
-            <strong>{submittedProp.title}</strong> is saved locally with status{' '}
+            <strong>{submittedProp.title}</strong> {appMode==='connected'?'is saved in your host account with status':'is saved locally with status'}{' '}
             <strong className="text-wh-navy uppercase">{submittedProp.status.replace('_', ' ')}</strong>.
             {submittedProp.status === 'pending_review' &&
               ' It becomes visible on the public marketplace once approved in Admin.'}

@@ -134,8 +134,8 @@ export default function HostDashboardPage() {
   const [avatarBusy, setAvatarBusy] = useState(false);
 
   const activeHost = useMemo(() => {
-    return user && user.status !== 'suspended' ? hosts.find((h) => h.id === user.hostId && h.status !== 'suspended') ?? null : null;
-  }, [hosts, user]);
+    return user && user.status !== 'suspended' ? hosts.find((h) => h.id === user.hostId && (appMode==='connected' || h.status !== 'suspended')) ?? null : null;
+  }, [appMode, hosts, user]);
 
   const activeHostId = activeHost?.id ?? '';
 
@@ -334,6 +334,7 @@ export default function HostDashboardPage() {
     );
   }
 
+  const hostingRestricted=appMode==='connected' && (activeHost.status==='suspended' || !user?.roles?.includes('host'));
   const currentPlan =
     platformSettings.plans.find((pl) => pl.id === activeHost?.planId) ??
     platformSettings.plans[0];
@@ -377,16 +378,17 @@ export default function HostDashboardPage() {
             </Link>
           )}
 
-          <Link
+          {!hostingRestricted && <Link
             href="/host/onboarding"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-xs font-semibold"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New property</span>
-          </Link>
+          </Link>}
         </div>
       </div>
 
+      {hostingRestricted && <div className="mt-4 rounded-xl border border-wh-border p-4 text-sm text-wh-muted" role="status">Hosting is restricted. You can review existing reservations and records. Contact support for restoration and listing approval.</div>}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6">
         {/* Sidebar */}
         <aside className="lg:col-span-3">
@@ -516,12 +518,12 @@ export default function HostDashboardPage() {
                     </p>
                   )}
                 </div>
-                <Link
+                {!hostingRestricted && <Link
                   href="/host/onboarding"
                   className="px-4 py-2 rounded-full bg-wh-navy text-wh-white text-xs font-semibold"
                 >
                   + Create listing
-                </Link>
+                </Link>}
               </div>
               <div className="border border-wh-border rounded-2xl overflow-x-auto">
                 <table className="w-full text-start text-sm">

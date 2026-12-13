@@ -1331,7 +1331,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (newProp: Property, initialBlocks: string[] = []) => {
       if (appMode === 'connected') {
         const supabase=getSupabaseBrowserClient();
-        if(!supabase || !user || connectedSession.current!==user.id || !ownsHost(user,newProp.hostId))return false;
+        if(!supabase || !user || connectedSession.current!==user.id || !ownsHost(user,newProp.hostId) || !user.roles?.includes('host') || hosts.some(h=>h.id===newProp.hostId && h.status==='suspended')){pushToast('An active host profile is required.','error');return false;}
         const error=listingSubmissionError(newProp);
         if(error){pushToast(error,'error');return false;}
         const owner=user.id;

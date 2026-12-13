@@ -198,7 +198,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
           <div className="flex items-center gap-2 text-xs text-wh-muted">
             <span className="font-semibold text-wh-navy uppercase">{r.status}</span>
             <span>·</span>
-            <span>{t('demoRequestTag')}</span>
+            <span>{appMode==='connected'?'Reservation':t('demoRequestTag')}</span>
           </div>
           <Link
             href={`/stays/${r.propertySlug}`}
