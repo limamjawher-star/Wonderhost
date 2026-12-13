@@ -23,7 +23,7 @@ export function canUseNextImage(src: string): boolean {
     return (
       parsed.hostname === 'images.unsplash.com' ||
       parsed.hostname === 'picsum.photos' ||
-      (parsed.hostname.endsWith('.supabase.co') && parsed.pathname.startsWith('/storage/v1/object/'))
+      (parsed.hostname.endsWith('.supabase.co') && parsed.pathname.startsWith('/storage/v1/object/public/'))
     );
   } catch {
     return false;
