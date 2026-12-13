@@ -1,5 +1,6 @@
 import type { BlockedDate, Property, Reservation, ReservationStatus, Review } from '@/data/types';
-import { hasBlockedOverlap } from './dates';
+import { hasBlockedOverlap, eachNight } from './dates';
+import { convertMinorUnits } from './currency';
 
 export const ALLOWED_RESERVATION_TRANSITIONS: Record<
   ReservationStatus,
@@ -61,8 +62,7 @@ export function isReservationEligibleForReview(
   if (reservation.status !== 'completed') return false;
   if (userEmail || userId) {
     const matchesGuest =
-      (userId && reservation.guestId === userId) ||
-      (userEmail && reservation.guestEmail.toLowerCase() === userEmail.toLowerCase());
+      reservation.guestId ? Boolean(userId && reservation.guestId === userId) : Boolean(userEmail && reservation.guestEmail.toLowerCase() === userEmail.toLowerCase());
     if (!matchesGuest) return false;
   }
   return !existingReviews.some(
@@ -125,6 +125,9 @@ export function computeHostAnalytics(
   const valueStatuses: ReservationStatus[] = ['accepted', 'confirmed', 'completed'];
   const activeStatuses: ReservationStatus[] = ['pending', 'accepted', 'confirmed'];
 
+  const monthPrefix = todayIso.slice(0, 7);
+  const monthDays = new Date(Date.UTC(Number(todayIso.slice(0,4)), Number(todayIso.slice(5,7)), 0)).getUTCDate();
+  const monthlyNights = (r: Reservation) => eachNight(r.checkIn, r.checkOut).filter((day) => day.startsWith(monthPrefix)).length;
   let reservationValueMinor = 0;
   let bookedNights = 0;
   let nightlyWeightedSum = 0;
@@ -141,22 +144,23 @@ export function computeHostAnalytics(
       if (r.checkOut >= todayIso) upcomingCheckOuts += 1;
     }
     if (valueStatuses.includes(r.status)) {
-      reservationValueMinor += r.totalMinor - r.taxesMinor - r.serviceFeeMinor;
-      bookedNights += r.nights;
-      nightlyWeightedSum += r.nightlyRateMinor * r.nights;
+      reservationValueMinor += convertMinorUnits(r.totalMinor - r.taxesMinor - r.serviceFeeMinor, r.currencyCode, 'USD');
+      const count = monthlyNights(r);
+      bookedNights += count;
+      nightlyWeightedSum += convertMinorUnits(r.nightlyRateMinor, r.currencyCode, 'USD') * count;
     }
   }
 
   const publishedCount = hostProps.filter((p) => p.status === 'published').length;
   const pendingPropCount = hostProps.filter((p) => p.status === 'pending_review').length;
-  const capacityNights = Math.max(1, hostProps.length * 30);
+  const capacityNights = Math.max(1, hostProps.length * monthDays);
   const occupancyPercent = Math.min(100, Math.round((bookedNights / capacityNights) * 100));
   const averageNightlyRateMinor =
     bookedNights > 0
       ? Math.round(nightlyWeightedSum / bookedNights)
       : hostProps.length > 0
       ? Math.round(
-          hostProps.reduce((sum, p) => sum + p.baseNightlyMinor, 0) / hostProps.length
+          hostProps.reduce((sum, p) => sum + convertMinorUnits(p.baseNightlyMinor, p.currencyCode, 'USD'), 0) / hostProps.length
         )
       : 0;
 
@@ -164,9 +168,9 @@ export function computeHostAnalytics(
     const pRes = hostReservations.filter(
       (r) => r.propertyId === p.id && valueStatuses.includes(r.status)
     );
-    const nights = pRes.reduce((acc, r) => acc + r.nights, 0);
+    const nights = pRes.reduce((acc, r) => acc + monthlyNights(r), 0);
     const revenueMinor = pRes.reduce(
-      (acc, r) => acc + (r.totalMinor - r.taxesMinor - r.serviceFeeMinor),
+      (acc, r) => acc + convertMinorUnits(r.totalMinor - r.taxesMinor - r.serviceFeeMinor, r.currencyCode, 'USD'),
       0
     );
     return {
@@ -176,7 +180,7 @@ export function computeHostAnalytics(
       reservationsCount: pRes.length,
       nights,
       revenueMinor,
-      occupancyPercent: Math.min(100, Math.round((nights / 30) * 100)),
+      occupancyPercent: Math.min(100, Math.round((nights / monthDays) * 100)),
     };
   });
 

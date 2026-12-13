@@ -28,7 +28,6 @@ const LOCALES: { code: Locale; label: string }[] = [
 export function Header() {
   const pathname = usePathname();
   const {
-    appMode,
     locale,
     setLocale,
     currency,
@@ -47,7 +46,7 @@ export function Header() {
   } = useApp();
 
   const canAccessAdminMenu =
-    appMode === 'demo' || Boolean(user?.roles?.includes('admin') || user?.role === 'admin');
+    Boolean(user && user.status !== 'suspended' && (user.roles?.includes('admin') || user.role === 'admin'));
 
   const availableCurrencies = useMemo(() => {
     const enabled = new Set(platformSettings.enabledCurrencies);

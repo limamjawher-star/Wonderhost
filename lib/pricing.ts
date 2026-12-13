@@ -1,6 +1,6 @@
 import { PRICING_FEES } from '@/config/platform';
-import type { BlockedDate, CurrencyCode, Property, Reservation } from '@/data/types';
-import { eachNight, diffNights, getTodayIsoInTimezone, hasBlockedOverlap, isPastDate, MAX_STAY_NIGHTS } from './dates';
+import type { BlockedDate, CurrencyCode, Property, Reservation, SeasonalRate } from '@/data/types';
+import { eachNight, diffNights, getTodayIsoInTimezone, hasBlockedOverlap, isPastDate, MAX_STAY_NIGHTS, parseIsoDateUtc } from './dates';
 
 export type BookingValidationErrorCode =
   | 'SELECT_DATES'
@@ -33,6 +33,16 @@ export type StayQuoteResult =
       meta?: { minNights?: number; maxGuests?: number; maxNights?: number };
     };
 
+export function validateSeasonalRates(rates: SeasonalRate[]): boolean {
+  const sorted = [...rates].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  return sorted.every((r, i) => Boolean(r.label.trim()) && Boolean(parseIsoDateUtc(r.startDate)) && Boolean(parseIsoDateUtc(r.endDate)) && r.startDate <= r.endDate && Number.isSafeInteger(r.nightlyMinor) && r.nightlyMinor > 0 && (i === 0 || sorted[i-1].endDate < r.startDate));
+}
+
+export function activeOfferDiscount(property: Property, today = getTodayIsoInTimezone(property.timezone)): number {
+  const offer = property.specialOffer;
+  return offer && parseIsoDateUtc(offer.validUntil) && offer.validUntil >= today && Number.isFinite(offer.discountPercent) && offer.discountPercent > 0 && offer.discountPercent <= 60 ? offer.discountPercent : 0;
+}
+
 export function getNightlyRateForDate(property: Property, dateIso: string): number {
   const seasonal = property.seasonalRates ?? [];
   for (const rule of seasonal) {
@@ -45,8 +55,7 @@ export function getNightlyRateForDate(property: Property, dateIso: string): numb
 
 export function getEffectiveNightlyMinor(property: Property, dateIso?: string): number {
   const base = dateIso ? getNightlyRateForDate(property, dateIso) : property.baseNightlyMinor;
-  if (!property.specialOffer) return base;
-  return Math.round(base * (1 - property.specialOffer.discountPercent / 100));
+  return Math.round(base * (1 - activeOfferDiscount(property) / 100));
 }
 
 export function calculateStayQuote(params: {
@@ -111,9 +120,7 @@ export function calculateStayQuote(params: {
   }
 
   const avgNightlyRateMinor = Math.round(baseSubtotalMinor / nights);
-  const discountMinor = property.specialOffer
-    ? Math.round(baseSubtotalMinor * (property.specialOffer.discountPercent / 100))
-    : 0;
+  const discountMinor = Math.round(baseSubtotalMinor * activeOfferDiscount(property, todayIso) / 100);
   const discountedSubtotalMinor = baseSubtotalMinor - discountMinor;
   const cleaningFeeMinor = property.cleaningFeeMinor;
   const taxesMinor = Math.round(discountedSubtotalMinor * PRICING_FEES.estimatedTaxRate);

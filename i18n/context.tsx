@@ -37,7 +37,9 @@ import type {
   UserRole,
 } from '@/data/types';
 import { formatMoney } from '@/lib/currency';
-import { parseIsoDateUtc } from '@/lib/dates';
+import { getTodayIsoInTimezone, parseIsoDateUtc } from '@/lib/dates';
+import { canSeeNotification, getLocalCollection, isActiveAdmin, localScope, matchesGuest, mayTransitionLocalReservation, ownsHost, sameGuest, type LocalCollections } from '@/lib/local-access';
+import { calculateStayQuote, validateSeasonalRates } from '@/lib/pricing';
 import { type AppOperatingMode, getEnvValidation } from '@/lib/env';
 import { idbGetRecord, idbSetRecord } from '@/lib/indexeddb';
 import { requiresReReviewOnMaterialEdit } from '@/lib/lifecycle';
@@ -84,13 +86,12 @@ export type PropertyOverride = Partial<
     | 'wifiMbps'
     | 'workspaceDetails'
     | 'seasonalRates'
-    | 'specialOffer'
     | 'selected'
     | 'status'
     | 'rejectionReason'
     | 'moderationNote'
   >
->;
+> & { specialOffer?: Property['specialOffer'] | null };
 
 export const SEED_USERS: UserAccount[] = [
   {
@@ -287,7 +288,7 @@ interface AppContextValue {
   ) => void;
   properties: Property[];
   publishedProperties: Property[];
-  submitHostProperty: (newProp: Property) => void;
+  submitHostProperty: (newProp: Property, initialBlocks?: string[]) => boolean;
   updatePropertyOverride: (
     propertyId: string,
     patch: PropertyOverride,
@@ -295,7 +296,7 @@ interface AppContextValue {
     actorIsAdmin?: boolean
   ) => void;
   reservations: Reservation[];
-  addDemoReservation: (res: Reservation) => void;
+  addDemoReservation: (res: Reservation) => boolean;
   transitionReservation: (
     reservationId: string,
     nextStatus: ReservationStatus,
@@ -356,10 +357,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [connectedError, setConnectedError] = useState<string | null>(env.configError);
   const [locale, setLocaleState] = useState<Locale>('en');
   const [currency, setCurrencyState] = useState<CurrencyCode>('USD');
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
-  const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
+  const [connectedFavorites, setFavorites] = useState<string[]>([]);
+  const [localCollections, setLocalCollections] = useState<LocalCollections>({});
+  const [connectedSavedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [user, setUser] = useState<UserAccount | null>(null);
+  const collection = getLocalCollection(localCollections, user);
+  const favorites = appMode === 'demo' ? collection.favorites : connectedFavorites;
+  const savedSearches = appMode === 'demo' ? collection.savedSearches : connectedSavedSearches;
+  const recentlyViewed = collection.recentlyViewed;
   const [users, setUsers] = useState<UserAccount[]>(appMode === 'demo' ? SEED_USERS : []);
   const [hosts, setHosts] = useState<Host[]>(appMode === 'demo' ? SEED_HOSTS : []);
   const [customProperties, setCustomProperties] = useState<Property[]>([]);
@@ -417,6 +422,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         savedFavs,
         savedSrch,
         savedRecent,
+        savedCollections,
         savedUsr,
         savedUsers,
         savedHosts,
@@ -436,6 +442,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         readLocalRecordWithMigration<string[]>(STORAGE_KEYS.favorites, []),
         readLocalRecordWithMigration<SavedSearch[]>(STORAGE_KEYS.savedSearches, []),
         readLocalRecordWithMigration<string[]>(STORAGE_KEYS.recentlyViewed, []),
+        readLocalRecordWithMigration<LocalCollections | null>(STORAGE_KEYS.localCollections, null),
         readLocalRecordWithMigration<UserAccount | null>(STORAGE_KEYS.user, null),
         readLocalRecordWithMigration<UserAccount[]>(STORAGE_KEYS.users, SEED_USERS),
         readLocalRecordWithMigration<Host[]>(STORAGE_KEYS.hosts, SEED_HOSTS),
@@ -467,10 +474,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       setLocaleState(savedLoc);
       setCurrencyState(savedCur);
-      setFavorites(savedFavs);
-      setSavedSearches(savedSrch);
-      setRecentlyViewed(savedRecent);
-      setUser(savedUsr);
+      const restoredCollections = savedCollections ?? { anonymous: { favorites: savedFavs, savedSearches: savedSrch, recentlyViewed: savedRecent } };
+      setLocalCollections(restoredCollections);
+      const restoredUser = savedUsr ? savedUsers.find((u) => u.id === savedUsr.id && u.status !== 'suspended') ?? null : null;
+      setUser(restoredUser);
       setUsers(savedUsers.length > 0 ? savedUsers : SEED_USERS);
       setHosts(savedHosts.length > 0 ? savedHosts : SEED_HOSTS);
       setReservations(savedRes);
@@ -722,19 +729,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) => {
-      const next = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
+      const next = prev.map((n) => (n.id === id && canSeeNotification(n, user) ? { ...n, read: true } : n));
       persistLocalRecord(STORAGE_KEYS.notifications, next);
       return next;
     });
-  }, []);
+  }, [user]);
 
   const markAllNotificationsRead = useCallback(() => {
     setNotifications((prev) => {
-      const next = prev.map((n) => ({ ...n, read: true }));
+      const next = prev.map((n) => canSeeNotification(n, user) ? { ...n, read: true } : n);
       persistLocalRecord(STORAGE_KEYS.notifications, next);
       return next;
     });
-  }, []);
+  }, [user]);
 
   const addAuditEntry = useCallback(
     (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => {
@@ -752,6 +759,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [appMode]
   );
+
+  const updateCollection = useCallback((change: (current: ReturnType<typeof getLocalCollection>) => ReturnType<typeof getLocalCollection>) => {
+    if (!hydrated) return;
+    setLocalCollections((prev) => {
+      const next = { ...prev, [localScope(user)]: change(getLocalCollection(prev, user)) };
+      persistLocalRecord(STORAGE_KEYS.localCollections, next);
+      return next;
+    });
+  }, [hydrated, user]);
 
   const toggleFavorite = useCallback(
     (propertyId: string) => {
@@ -785,16 +801,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      setFavorites((prev) => {
-        const exists = prev.includes(propertyId);
-        const next = exists
-          ? prev.filter((id) => id !== propertyId)
-          : [...prev, propertyId];
-        persistLocalRecord(STORAGE_KEYS.favorites, next);
-        return next;
-      });
+      updateCollection((current) => ({ ...current, favorites: current.favorites.includes(propertyId) ? current.favorites.filter((id) => id !== propertyId) : [...current.favorites, propertyId] }));
     },
-    [appMode, favorites, pushToast, user]
+    [appMode, favorites, pushToast, updateCollection, user]
   );
 
   const isFavorite = useCallback(
@@ -809,33 +818,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         id: `srch-${Date.now()}`,
         createdAt: new Date().toISOString(),
       };
-      setSavedSearches((prev) => {
-        const deduped = prev.filter((s) => s.queryString !== search.queryString);
-        const next = [item, ...deduped].slice(0, 20);
-        persistLocalRecord(STORAGE_KEYS.savedSearches, next);
-        return next;
-      });
+      if (!hydrated) return;
+      if (appMode === 'demo') {
+        updateCollection((current) => ({ ...current, savedSearches: [item, ...current.savedSearches.filter((s) => s.queryString !== search.queryString)].slice(0, 20) }));
+      } else {
+        setSavedSearches((prev) => {
+          const next = [item, ...prev.filter((s) => s.queryString !== search.queryString)].slice(0, 20);
+          persistLocalRecord(STORAGE_KEYS.savedSearches, next);
+          return next;
+        });
+      }
       pushToast(translate(locale, 'searchSaved'), 'success');
     },
-    [locale, pushToast]
+    [appMode, hydrated, locale, pushToast, updateCollection]
   );
 
   const removeSavedSearch = useCallback((id: string) => {
-    setSavedSearches((prev) => {
-      const next = prev.filter((s) => s.id !== id);
-      persistLocalRecord(STORAGE_KEYS.savedSearches, next);
-      return next;
-    });
-  }, []);
+    if (appMode === 'demo') {
+      updateCollection((current) => ({ ...current, savedSearches: current.savedSearches.filter((s) => s.id !== id) }));
+    } else {
+      setSavedSearches((prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        persistLocalRecord(STORAGE_KEYS.savedSearches, next);
+        return next;
+      });
+    }
+  }, [appMode, updateCollection]);
 
   const recordPropertyView = useCallback((propertyId: string) => {
-    setRecentlyViewed((prev) => {
-      if (prev[0] === propertyId) return prev;
-      const next = [propertyId, ...prev.filter((id) => id !== propertyId)].slice(0, 12);
-      persistLocalRecord(STORAGE_KEYS.recentlyViewed, next);
-      return next;
-    });
-  }, []);
+    updateCollection((current) => current.recentlyViewed[0] === propertyId ? current : { ...current, recentlyViewed: [propertyId, ...current.recentlyViewed.filter((id) => id !== propertyId)].slice(0, 12) });
+  }, [updateCollection]);
 
   const signInDemo = useCallback(
     (account: UserAccount) => {
@@ -843,15 +855,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         pushToast('Local profile sign-in is disabled in connected mode.', 'error');
         return;
       }
-      if (account.status === 'suspended') {
+      const stored = users.find((u) => u.id === account.id && u.isDemoAccount);
+      if (!hydrated || !stored || stored.status === 'suspended') {
         pushToast('This account has been suspended.', 'error');
         return;
       }
-      setUser(account);
-      persistLocalRecord(STORAGE_KEYS.user, account);
-      pushToast(`Signed in as ${account.name}`, 'success');
+      setUser(stored);
+      persistLocalRecord(STORAGE_KEYS.user, stored);
+      pushToast(`Signed in as ${stored.name}`, 'success');
     },
-    [appMode, pushToast]
+    [appMode, hydrated, pushToast, users]
   );
 
   const signInWithCredentials = useCallback(
@@ -859,6 +872,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       email: string,
       password: string
     ): { ok: true; user: UserAccount } | { ok: false; error: string } => {
+      if (appMode !== 'demo' || !hydrated) return { ok: false, error: 'Local account workspace is not ready.' };
       const normalized = email.trim().toLowerCase();
       const found = users.find((u) => u.email.toLowerCase() === normalized);
       if (!found) {
@@ -873,7 +887,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           error: 'This account is currently suspended.',
         };
       }
-      if (found.passwordHash && found.passwordHash !== simpleLocalHash(password)) {
+      if (!found.passwordHash || found.passwordHash !== simpleLocalHash(password)) {
         return {
           ok: false,
           error: 'Incorrect password for this local account.',
@@ -884,7 +898,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       pushToast(`Signed in as ${found.name}`, 'success');
       return { ok: true, user: found };
     },
-    [pushToast, users]
+    [appMode, hydrated, pushToast, users]
   );
 
   const registerAccount = useCallback(
@@ -896,6 +910,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       city?: string;
       country?: string;
     }): { ok: true; user: UserAccount } | { ok: false; error: string } => {
+      if (appMode !== 'demo' || !hydrated) return { ok: false, error: 'Local account workspace is not ready.' };
       const normalized = params.email.trim().toLowerCase();
       if (users.some((u) => u.email.toLowerCase() === normalized)) {
         return {
@@ -926,7 +941,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           responseTimeHours: 1,
           languages: ['English'],
           bio: `Independent host welcoming guests on WonderHost.`,
-          avatarUrl: '/images/stays/villa-1.jpg',
+          avatarUrl: '/images/stays/hero-villa.jpg',
           verifiedDemo: false,
           planId: 'free',
           status: 'active',
@@ -983,7 +998,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       pushToast(`Welcome, ${newUser.name}`, 'success');
       return { ok: true, user: newUser };
     },
-    [addAuditEntry, currency, locale, pushNotification, pushToast, users]
+    [addAuditEntry, appMode, hydrated, currency, locale, pushNotification, pushToast, users]
   );
 
   const signOutDemo = useCallback(() => {
@@ -1043,7 +1058,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       setUser((prev) => {
         if (!prev) return prev;
-        const next = { ...prev, ...patch };
+        const next = { ...prev, name: patch.name ?? prev.name, phone: patch.phone ?? prev.phone, bio: patch.bio ?? prev.bio, avatarUrl: patch.avatarUrl ?? prev.avatarUrl, preferredLocale: patch.preferredLocale ?? prev.preferredLocale, preferredCurrency: patch.preferredCurrency ?? prev.preferredCurrency };
         persistLocalRecord(STORAGE_KEYS.user, next);
         setUsers((prevUsers) => {
           const updatedUsers = prevUsers.map((u) => (u.id === next.id ? next : u));
@@ -1063,7 +1078,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       patch: { status?: 'active' | 'suspended'; role?: UserRole; roles?: UserRole[] },
       actor = 'Platform Moderator'
     ) => {
-      if (appMode !== 'demo') return;
+      if (appMode !== 'demo' || !isActiveAdmin(user)) return;
       const target = users.find((u) => u.id === userId);
       setUsers((prev) => {
         const next = prev.map((u) => (u.id === userId ? { ...u, ...patch } : u));
@@ -1097,7 +1112,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       bio: string;
       languages?: string[];
     }): Host | null => {
-      if (appMode !== 'demo' || !user) return null;
+      if (appMode !== 'demo' || !user || user.status === 'suspended') return null;
       if (user.hostId) {
         const existing = hosts.find((h) => h.id === user.hostId);
         if (existing) return existing;
@@ -1120,7 +1135,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         responseTimeHours: 1,
         languages: params.languages?.length ? params.languages : ['English'],
         bio: params.bio.trim() || 'Independent host on WonderHost.',
-        avatarUrl: user.avatarUrl || '/images/stays/villa-1.jpg',
+        avatarUrl: user.avatarUrl || '/images/stays/hero-villa.jpg',
         verifiedDemo: false,
         planId: 'free',
         status: 'active',
@@ -1167,10 +1182,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateHostProfile = useCallback(
     (hostId: string, patch: Partial<Host>, actor = 'Host') => {
-      if (appMode !== 'demo') return;
+      if (appMode !== 'demo' || (!ownsHost(user, hostId) && !isActiveAdmin(user))) return;
       const target = hosts.find((h) => h.id === hostId);
       setHosts((prev) => {
-        const next = prev.map((h) => (h.id === hostId ? { ...h, ...patch } : h));
+        const safePatch = isActiveAdmin(user) ? patch : { name: patch.name, city: patch.city, country: patch.country, bio: patch.bio, languages: patch.languages, avatarUrl: patch.avatarUrl, planId: patch.planId };
+        const definedPatch = Object.fromEntries(Object.entries(safePatch).filter(([, value]) => value !== undefined));
+        const next = prev.map((h) => (h.id === hostId ? { ...h, ...definedPatch, id: h.id, userId: h.userId } : h));
         persistLocalRecord(STORAGE_KEYS.hosts, next);
         return next;
       });
@@ -1186,7 +1203,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       pushToast('Host profile saved', 'success');
     },
-    [addAuditEntry, appMode, hosts, pushToast]
+    [addAuditEntry, appMode, hosts, pushToast, user]
   );
 
   const properties = useMemo(() => {
@@ -1201,7 +1218,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ...p,
             ...ov,
             specialOffer:
-              ov.specialOffer !== undefined ? ov.specialOffer : p.specialOffer,
+              Object.prototype.hasOwnProperty.call(ov, 'specialOffer') ? ov.specialOffer ?? undefined : p.specialOffer,
             seasonalRates:
               ov.seasonalRates !== undefined ? ov.seasonalRates : p.seasonalRates,
           }
@@ -1221,16 +1238,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [appMode, connectedProperties, customProperties, propertyOverrides, reviews]);
 
   const publishedProperties = useMemo(
-    () => properties.filter((p) => p.status === 'published'),
-    [properties]
+    () => properties.filter((p) => p.status === 'published' && !hosts.some((h) => h.id === p.hostId && h.status === 'suspended')),
+    [properties, hosts]
   );
 
   const submitHostProperty = useCallback(
-    (newProp: Property) => {
+    (newProp: Property, initialBlocks: string[] = []) => {
       if (appMode !== 'demo') {
         pushToast('Connected host onboarding API submission is required in connected mode.', 'info');
-        return;
+        return false;
       }
+      if (!ownsHost(user, newProp.hostId) || !hosts.some((h) => h.id === newProp.hostId && h.status !== 'suspended') || !validateSeasonalRates(newProp.seasonalRates ?? [])) return false;
       const nextStatus: PropertyStatus =
         newProp.status === 'draft'
           ? 'draft'
@@ -1247,6 +1265,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ? prev.map((p) => (p.id === propToStore.id ? propToStore : p))
           : [propToStore, ...prev];
         persistLocalRecord(STORAGE_KEYS.customProperties, next);
+        return next;
+      });
+      setBlockedDates((prev) => {
+        const next = [...prev, ...Array.from(new Set(initialBlocks)).filter((date) => parseIsoDateUtc(date) && date >= getTodayIsoInTimezone(newProp.timezone)).filter((date) => !prev.some((b) => b.propertyId === newProp.id && b.date === date)).map((date) => ({ id: 'blk-' + newProp.id + '-' + date, propertyId: newProp.id, date, reason: 'Host initial block' }))];
+        persistLocalRecord(STORAGE_KEYS.blockedDates, next);
         return next;
       });
       addAuditEntry({
@@ -1271,8 +1294,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           type: 'listing',
         });
       }
+      return true;
     },
-    [addAuditEntry, appMode, platformSettings.requireListingApproval, pushNotification, pushToast]
+    [addAuditEntry, appMode, hosts, platformSettings.requireListingApproval, pushNotification, pushToast, user]
   );
 
   const updatePropertyOverride = useCallback(
@@ -1284,7 +1308,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ) => {
       if (appMode !== 'demo') return;
       const target = properties.find((p) => p.id === propertyId);
-      if (!target) return;
+      if (!target || (actorIsAdmin ? !isActiveAdmin(user) : !ownsHost(user, target.hostId))) return;
+      if (!actorIsAdmin && patch.selected !== undefined) return;
+      if (!actorIsAdmin && patch.status && !(patch.status === 'paused' && target.status === 'published') && !(patch.status === 'pending_review' && ['draft', 'paused', 'changes_requested', 'rejected'].includes(target.status)) && patch.status !== 'archived') return;
+      if ((patch.baseNightlyMinor !== undefined && (!Number.isSafeInteger(patch.baseNightlyMinor) || patch.baseNightlyMinor < 1)) || (patch.cleaningFeeMinor !== undefined && (!Number.isSafeInteger(patch.cleaningFeeMinor) || patch.cleaningFeeMinor < 0)) || (patch.seasonalRates && !validateSeasonalRates(patch.seasonalRates))) {
+        pushToast('Enter valid, non-overlapping prices and dates.', 'error');
+        return;
+      }
 
       let resolvedPatch: PropertyOverride = { ...patch };
       let triggeredReReview = false;
@@ -1359,15 +1389,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
-    [addAuditEntry, appMode, platformSettings.requireListingApproval, properties, pushNotification, pushToast]
+    [addAuditEntry, appMode, platformSettings.requireListingApproval, properties, pushNotification, pushToast, user]
   );
 
   const addDemoReservation = useCallback(
     (res: Reservation) => {
       if (appMode === 'connected') {
-        setReservations((prev) => [res, ...prev]);
-        return;
+        setReservations((prev) => prev.some((r) => r.id === res.id) ? prev : [res, ...prev]);
+        return true;
       }
+      const prop = publishedProperties.find((item) => item.id === res.propertyId);
+      if (!prop || !user || user.status === 'suspended' || ownsHost(user, prop.hostId) || !matchesGuest(res, user)) return false;
+      const quote = calculateStayQuote({ property: prop, checkIn: res.checkIn, checkOut: res.checkOut, adults: res.adults, children: res.children, blockedDates, reservations });
+      if (!quote.ok || reservations.some((r) => r.id === res.id || (r.propertyId === res.propertyId && matchesGuest(r, user) && ['pending','accepted','confirmed'].includes(r.status) && r.checkIn === res.checkIn && r.checkOut === res.checkOut))) return false;
+      res = { ...res, guestId: user.id, guestEmail: user.email, hostId: prop.hostId, currencyCode: prop.currencyCode, status: prop.instantBook && platformSettings.allowInstantBooking ? 'confirmed' : 'pending', nightlyRateMinor: quote.quote.nightlyRateMinor, nights: quote.quote.nights, discountMinor: quote.quote.discountMinor, cleaningFeeMinor: quote.quote.cleaningFeeMinor, taxesMinor: quote.quote.taxesMinor, serviceFeeMinor: quote.quote.serviceFeeMinor, totalMinor: quote.quote.totalMinor };
       setReservations((prev) => {
         const next = [res, ...prev];
         persistLocalRecord(STORAGE_KEYS.reservations, next);
@@ -1389,8 +1424,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         targetLabel: `${res.propertyTitle} (${res.guestName})`,
         details: `${res.checkIn} → ${res.checkOut}`,
       });
+      return true;
     },
-    [addAuditEntry, appMode, pushNotification]
+    [addAuditEntry, appMode, pushNotification, publishedProperties, user, blockedDates, reservations, platformSettings.allowInstantBooking]
   );
 
   const transitionReservation = useCallback(
@@ -1418,6 +1454,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const target = reservations.find((r) => r.id === reservationId);
       if (!target) return false;
+      const prop = properties.find((item) => item.id === target.propertyId);
+      if (!mayTransitionLocalReservation(target, nextStatus, user, getTodayIsoInTimezone(prop?.timezone ?? 'UTC'))) {
+        pushToast('This reservation action is not available for your account or dates.', 'error');
+        return false;
+      }
 
       const check = canAcceptOrConfirmReservation({
         reservation: target,
@@ -1474,12 +1515,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       pushToast(`Reservation marked ${nextStatus}`, 'success');
       return true;
     },
-    [addAuditEntry, appMode, blockedDates, pushNotification, pushToast, reservations]
+    [addAuditEntry, appMode, blockedDates, properties, pushNotification, pushToast, reservations, user]
   );
 
   const toggleBlockedDate = useCallback(
     (propertyId: string, date: string, reason = 'Host block') => {
       if (appMode !== 'demo' || !parseIsoDateUtc(date)) return;
+      const target = properties.find((p) => p.id === propertyId);
+      if (!target || !ownsHost(user, target.hostId)) return;
+      if (date < getTodayIsoInTimezone(target.timezone)) return;
       const occupied = reservations.some((r) => r.propertyId === propertyId && (r.status === 'accepted' || r.status === 'confirmed') && r.checkIn <= date && date < r.checkOut);
       if (occupied && !blockedDates.some((b) => b.propertyId === propertyId && b.date === date)) {
         pushToast('This night already belongs to an accepted reservation.', 'error');
@@ -1494,7 +1538,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [appMode, blockedDates, reservations, pushToast]
+    [appMode, blockedDates, reservations, pushToast, properties, user]
   );
 
   const addReview = useCallback(
@@ -1509,7 +1553,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Review persistence requires database connection.' };
       }
       const res = reservations.find((r) => r.id === params.reservationId);
-      if (!res || res.propertyId !== params.propertyId) {
+      if (!res || res.propertyId !== params.propertyId || !matchesGuest(res, user) || !Number.isInteger(params.rating) || params.rating < 1 || params.rating > 5 || params.comment.trim().length < 15) {
         return { ok: false, error: 'Matching completed stay not found.' };
       }
       if (!isReservationEligibleForReview(res, reviews, user?.email, user?.id)) {
@@ -1575,7 +1619,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const resolveReportedReview = useCallback(
     (reviewId: string, action: 'dismiss' | 'remove', actor: string) => {
-      if (appMode !== 'demo') return;
+      if (appMode !== 'demo' || !isActiveAdmin(user)) return;
       const target = reviews.find((r) => r.id === reviewId);
       setReviews((prev) => {
         const next =
@@ -1598,7 +1642,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
-    [addAuditEntry, appMode, reviews]
+    [addAuditEntry, appMode, reviews, user]
   );
 
   const sendMessage = useCallback(
@@ -1617,9 +1661,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         pushToast('Connected messaging inbox is planned for Phase 2B.', 'info');
         return;
       }
-      const resolvedGuestName = params.guestName ?? user?.name ?? 'Guest traveler';
-      const resolvedGuestId = params.guestId ?? user?.id;
-      const resolvedGuestEmail = params.guestEmail ?? user?.email;
+      if (!user || user.status === 'suspended' || !params.text.trim() || params.text.trim().length > 1000) {
+        pushToast('Sign in and enter a message of up to 1000 characters.', 'error');
+        return;
+      }
+      const targetHost = hosts.find((h) => h.id === params.hostId && h.status !== 'suspended');
+      const targetProperty = properties.find((p) => p.id === params.propertyId);
+      if (!targetHost || (targetProperty ? targetProperty.hostId !== params.hostId : params.propertyId !== 'host-' + params.hostId)) return;
+      if (params.sender === 'host' && !ownsHost(user, params.hostId)) return;
+      if (params.sender === 'guest' && (ownsHost(user, params.hostId) || (targetProperty && targetProperty.status !== 'published'))) return;
+      const resolvedGuestName = params.sender === 'guest' ? user.name : params.guestName ?? 'Traveler';
+      const resolvedGuestId = params.sender === 'guest' ? user.id : params.guestId;
+      const resolvedGuestEmail = params.sender === 'guest' ? user.email : params.guestEmail;
+      if (params.sender === 'host' && !threads.some((th) => th.hostId === params.hostId && th.propertyId === params.propertyId && sameGuest(th, { guestId: resolvedGuestId, guestEmail: resolvedGuestEmail }))) return;
       const now = new Date().toISOString();
 
       setThreads((prev) => {
@@ -1627,15 +1681,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           (th) =>
             th.propertyId === params.propertyId &&
             th.hostId === params.hostId &&
-            (!resolvedGuestEmail ||
-              !th.guestEmail ||
-              th.guestEmail.toLowerCase() === resolvedGuestEmail.toLowerCase())
+            sameGuest(th, { guestId: resolvedGuestId, guestEmail: resolvedGuestEmail })
         );
         const msg = {
           id: `msg-${Date.now()}`,
           sender: params.sender,
           senderName: params.sender === 'host' ? params.hostName : resolvedGuestName,
-          text: params.text,
+          text: params.text.trim(),
           sentAt: now,
         };
         let next: MessageThread[];
@@ -1688,12 +1740,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       pushToast('Message sent', 'success');
     },
-    [appMode, pushNotification, pushToast, user?.email, user?.id, user?.name]
+    [appMode, hosts, properties, pushNotification, pushToast, threads, user]
   );
 
   const updatePlatformSettings = useCallback(
     (patch: Partial<PlatformSettings>, actor = 'Platform Moderator') => {
-      if (appMode !== 'demo') return;
+      if (appMode !== 'demo' || !isActiveAdmin(user)) return;
       setPlatformSettings((prev) => {
         const next: PlatformSettings = { ...prev, ...patch };
         persistLocalRecord(STORAGE_KEYS.platformSettings, next);
@@ -1709,7 +1761,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       pushToast('Platform settings saved', 'success');
     },
-    [addAuditEntry, appMode, pushToast]
+    [addAuditEntry, appMode, pushToast, user]
   );
 
   const submitContactInquiry = useCallback(
@@ -1762,7 +1814,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     recentlyViewed,
     recordPropertyView,
     user,
-    users,
+    users: appMode === 'demo' && !isActiveAdmin(user) ? users.filter((u) => u.isDemoAccount || u.id === user?.id) : users,
     signInDemo,
     signInWithCredentials,
     registerAccount,
@@ -1785,16 +1837,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     addReview,
     reportReview,
     resolveReportedReview,
-    threads,
+    threads: appMode === 'demo' ? threads.filter((th) => ownsHost(user, th.hostId) || matchesGuest(th, user)) : threads,
     sendMessage,
-    notifications,
+    notifications: appMode === 'demo' ? notifications.filter((n) => canSeeNotification(n, user)) : notifications,
     markNotificationRead,
     markAllNotificationsRead,
     platformSettings,
     updatePlatformSettings,
-    contactInquiries,
+    contactInquiries: isActiveAdmin(user) ? contactInquiries : [],
     submitContactInquiry,
-    auditLog,
+    auditLog: isActiveAdmin(user) ? auditLog : [],
     addAuditEntry,
     toasts,
     pushToast,

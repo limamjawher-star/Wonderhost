@@ -189,9 +189,9 @@ export default function AdminDashboardPage() {
   };
 
   const isConnectedAdmin =
-    appMode === 'connected' && Boolean(user?.roles?.includes('admin') || user?.role === 'admin');
+    Boolean(user && user.status !== 'suspended' && (user.roles?.includes('admin') || user.role === 'admin'));
 
-  if (appMode === 'connected' && !isConnectedAdmin) {
+  if (!isConnectedAdmin) {
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 min-h-[70vh]">
         <div className="rounded-2xl border border-wh-border bg-wh-white p-8 space-y-4">
@@ -202,7 +202,7 @@ export default function AdminDashboardPage() {
             Administrator access restricted
           </h1>
           <p className="text-sm text-wh-muted leading-relaxed">
-            In connected mode, administrative listing approvals and moderation require a verified{' '}
+            Administrative listing approvals and moderation require an authorized{' '}
             <code className="text-xs">admin</code> role.
           </p>
           <Link

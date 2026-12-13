@@ -56,6 +56,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
     appMode,
     t,
     properties,
+    publishedProperties,
+    platformSettings,
     hosts,
     reviews,
     blockedDates,
@@ -73,8 +75,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   } = useApp();
 
   const property: Property | undefined = useMemo(
-    () => properties.find((p) => p.slug === slug),
-    [properties, slug]
+    () => publishedProperties.find((p) => p.slug === slug),
+    [publishedProperties, slug]
   );
 
   useEffect(() => {
@@ -84,7 +86,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   }, [property?.id, recordPropertyView]);
 
   const host = useMemo(
-    () => hosts.find((h) => h.id === property?.hostId) ?? hosts[0] ?? null,
+    () => hosts.find((h) => h.id === property?.hostId) ?? null,
     [hosts, property?.hostId]
   );
 
@@ -237,7 +239,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   };
 
   const handleCalendarDayClick = (iso: string) => {
-    if (iso < todayIso || unavailableSet.has(iso)) return;
+    if (iso < todayIso || (unavailableSet.has(iso) && (!checkIn || Boolean(checkOut) || iso <= checkIn))) return;
     setConfirmedReservation(null);
     setFormError('');
     if (!checkIn || (checkIn && checkOut) || iso <= checkIn) {
@@ -252,6 +254,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
     e.preventDefault();
     setFormError('');
 
+    if (!user || user.status === 'suspended') { setFormError('Please sign in to request a reservation.'); return; }
+    if (user.hostId === property.hostId) { setFormError('You cannot reserve your own property.'); return; }
     const q = calculateStayQuote({
       property,
       checkIn,
@@ -290,8 +294,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
       adults,
       children,
       infants,
-      guestName: guestName.trim() || (appMode === 'demo' ? 'Guest traveler' : ''),
-      guestEmail: guestEmail.trim() || (appMode === 'demo' ? 'guest@wonderhost.example' : ''),
+      guestName: guestName.trim() || user.name,
+      guestEmail: user.email,
       messageToHost: messageToHost.trim() || undefined,
     });
 
@@ -367,13 +371,13 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
       serviceFeeMinor: q.quote.serviceFeeMinor,
       totalMinor: q.quote.totalMinor,
       currencyCode: property.currencyCode,
-      status: property.instantBook ? 'confirmed' : 'pending',
+      status: property.instantBook && platformSettings.allowInstantBooking ? 'confirmed' : 'pending',
       messageToHost: parsed.data.messageToHost,
       createdAt: new Date().toISOString().slice(0, 10),
       isDemoRequest: true,
     };
 
-    addDemoReservation(newRes);
+    if (!addDemoReservation(newRes)) { setFormError('Unable to save reservation. Refresh availability or check your account.'); return; }
     setConfirmedReservation(newRes);
     pushToast(t('bookingConfirmedTitle'), 'success');
   };
@@ -922,7 +926,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
                       (checkIn && cell.iso === checkIn) ||
                       (checkOut && cell.iso === checkOut) ||
                       (checkIn && checkOut && cell.iso > checkIn && cell.iso < checkOut);
-                    const disabled = isPast || isBlocked;
+                    const disabled = isPast || (isBlocked && (!checkIn || Boolean(checkOut) || cell.iso <= checkIn));
                     return (
                       <button
                         key={cell.iso}
@@ -1290,6 +1294,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
                 type="button"
                 onClick={() => {
                   if (!hostMsgText.trim()) return;
+                  if (!user) { pushToast('Sign in to message this host.', 'error'); return; }
                   sendMessage({
                     propertyId: property.id,
                     propertyTitle: property.title,

@@ -194,3 +194,27 @@ test('destination suggestions and mixed currency pricing match correctly', () =>
   assert.deepEqual(sortProperties([eur, p], 'price_asc').map(x => x.id), [p.id, eur.id]);
   assert.deepEqual(filterProperties([p, eur], { ...DEFAULT_FILTER_STATE, maxPriceUsd: 105 }).map(x => x.id), [p.id]);
 });
+
+
+test('local account collections and identity checks do not leak between profiles', async () => {
+  const { getLocalCollection, matchesGuest, sameGuest, mayTransitionLocalReservation } = await import('./local-access');
+  const a = { id: 'a', email: 'a@example.com', name: 'A', role: 'traveler' as const, preferredLocale: 'en' as const, preferredCurrency: 'USD' as const, isDemoAccount: false };
+  const b = { ...a, id: 'b', email: 'b@example.com' };
+  const collections = { 'account:a': { favorites: ['stay-a'], savedSearches: [], recentlyViewed: [] } };
+  assert.deepEqual(getLocalCollection(collections, b).favorites, []);
+  assert.deepEqual(getLocalCollection(collections, a).favorites, ['stay-a']);
+  assert.equal(matchesGuest({ guestId: 'b', guestEmail: a.email }, a), false);
+  assert.equal(sameGuest({}, {}), false);
+  const booking = { ...SEED_RESERVATIONS[0], guestId: a.id, guestEmail: a.email, checkIn: '2027-08-01', checkOut: '2027-08-05' };
+  assert.equal(mayTransitionLocalReservation(booking, 'cancelled', b, '2027-07-01'), false);
+  assert.equal(mayTransitionLocalReservation(booking, 'cancelled', a, '2027-07-01'), true);
+  assert.equal(mayTransitionLocalReservation(booking, 'completed', { ...a, hostId: booking.hostId }, '2027-07-01'), false);
+});
+
+test('seasonal dates cannot overlap and expired offers do not discount bookings', async () => {
+  const { validateSeasonalRates, activeOfferDiscount } = await import('./pricing');
+  const rate = { id: 'r', label: 'Peak', startDate: '2027-01-01', endDate: '2027-01-05', nightlyMinor: 12000 };
+  assert.equal(validateSeasonalRates([rate, {...rate, id: 'r2', startDate: '2027-01-05', endDate: '2027-01-10'}]), false);
+  assert.equal(validateSeasonalRates([rate, {...rate, id: 'r2', startDate: '2027-01-06', endDate: '2027-01-10'}]), true);
+  assert.equal(activeOfferDiscount({...SEED_PROPERTIES[0], specialOffer: { label: 'Expired', discountPercent: 30, validUntil: '2026-01-01' }}, '2027-01-01'), 0);
+});

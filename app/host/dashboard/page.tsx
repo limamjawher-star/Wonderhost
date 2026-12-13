@@ -34,10 +34,12 @@ import type {
   SeasonalRate,
 } from '@/data/types';
 import { useApp } from '@/i18n/context';
-import { eachNight } from '@/lib/dates';
+import { eachNight, getTodayIsoInTimezone } from '@/lib/dates';
+import { mayTransitionLocalReservation } from '@/lib/local-access';
+import { convertMinorUnits } from '@/lib/currency';
 import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
 import { movePhoto, removePhotoAt, setCoverPhoto } from '@/lib/photos';
-import { getNightlyRateForDate } from '@/lib/pricing';
+import { getNightlyRateForDate, validateSeasonalRates } from '@/lib/pricing';
 import {
   ALLOWED_RESERVATION_TRANSITIONS,
   computeHostAnalytics,
@@ -76,7 +78,6 @@ export default function HostDashboardPage() {
   } = useApp();
 
   const [section, setSection] = useState<SectionId>('overview');
-  const [manualHostId, setManualHostId] = useState<string | null>(null);
   const [resFilter, setResFilter] = useState<string>('all');
   const [calPropId, setCalPropId] = useState<string>('');
   const [calMonthOffset, setCalMonthOffset] = useState(0);
@@ -126,9 +127,8 @@ export default function HostDashboardPage() {
   const [avatarBusy, setAvatarBusy] = useState(false);
 
   const activeHost = useMemo(() => {
-    const preferredId = manualHostId ?? user?.hostId ?? 'host-1';
-    return hosts.find((h) => h.id === preferredId) ?? hosts[0] ?? null;
-  }, [hosts, manualHostId, user?.hostId]);
+    return user && user.status !== 'suspended' ? hosts.find((h) => h.id === user.hostId && h.status !== 'suspended') ?? null : null;
+  }, [hosts, user]);
 
   const activeHostId = activeHost?.id ?? '';
 
@@ -199,7 +199,7 @@ export default function HostDashboardPage() {
     for (const r of hostReservations) {
       if (
         r.propertyId === activeCalProp.id &&
-        (r.status === 'accepted' || r.status === 'confirmed' || r.status === 'pending')
+        (r.status === 'accepted' || r.status === 'confirmed')
       ) {
         for (const d of eachNight(r.checkIn, r.checkOut)) {
           map.set(d, r);
@@ -294,20 +294,20 @@ export default function HostDashboardPage() {
     });
   }
 
-  if (appMode === 'connected' && !activeHost) {
+  if (!activeHost) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-14 min-h-[70vh] space-y-4">
         <div className="rounded-2xl border border-wh-border bg-wh-white p-8 space-y-3">
           <div className="text-xs font-semibold uppercase tracking-widest text-wh-coral">
-            Connected Host Workspace
+            Host Workspace
           </div>
           <h1 className="font-serif-display text-3xl font-bold text-wh-navy">
             {t('hostDashTitle')}
           </h1>
           <p className="text-sm text-wh-muted leading-relaxed">
             {user
-              ? 'Your account does not yet have an active connected host profile in PostgreSQL.'
-              : 'Sign in with a host account to access your connected host workspace.'}
+              ? 'Your account does not yet have an active host profile.'
+              : 'Sign in with a host account to access your workspace.'}
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Link
@@ -316,12 +316,7 @@ export default function HostDashboardPage() {
             >
               {user ? 'Return to account' : t('navSignIn')}
             </Link>
-            <Link
-              href="/host/onboarding"
-              className="px-5 py-2.5 rounded-full border border-wh-border text-wh-navy text-xs font-semibold"
-            >
-              View host onboarding
-            </Link>
+            {user && appMode === 'demo' && !user.hostId && <button type="button" onClick={() => activateHostProfile({ city: 'Lisbon', country: 'Portugal', bio: '' })} className="px-5 py-2.5 rounded-full border border-wh-border text-wh-navy text-xs font-semibold">{t('activateHostProfile')}</button>}
           </div>
         </div>
       </div>
@@ -334,30 +329,6 @@ export default function HostDashboardPage() {
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 min-h-[75vh]">
-      {user && !user.hostId && (
-        <div className="mb-6 rounded-2xl border border-wh-border bg-wh-cream px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-wh-navy">
-            <strong>Activate your own host storefront:</strong> You are currently browsing a sample host profile. Create your personal host profile to manage your own listings.
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              const created = activateHostProfile({
-                city: 'Lisbon',
-                country: 'Portugal',
-                bio: 'Independent host on WonderHost.',
-              });
-              if (created) {
-                setManualHostId(created.id);
-              }
-            }}
-            className="px-4 py-2 rounded-full bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-xs font-semibold shrink-0 cursor-pointer"
-          >
-            {t('activateHostProfile')}
-          </button>
-        </div>
-      )}
-
       {/* Top Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-wh-border">
         <div>
@@ -374,13 +345,10 @@ export default function HostDashboardPage() {
             <span>Host profile:</span>
             <select
               value={activeHost?.id ?? ''}
-              onChange={(e) => {
-                setManualHostId(e.target.value);
-                setSettingsHostId(null);
-              }}
+              onChange={() => setSettingsHostId(null)}
               className="px-3 py-1.5 rounded-full border border-wh-border bg-wh-white text-wh-navy font-medium text-xs"
             >
-              {hosts.map((h) => (
+              {hosts.filter((h) => h.id === activeHost.id).map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.name} ({h.city})
                 </option>
@@ -672,7 +640,7 @@ export default function HostDashboardPage() {
               ) : (
                 <div className="space-y-3">
                   {filteredReservations.map((r) => {
-                    const nextActions = ALLOWED_RESERVATION_TRANSITIONS[r.status] ?? [];
+                    const nextActions = (ALLOWED_RESERVATION_TRANSITIONS[r.status] ?? []).filter((next) => mayTransitionLocalReservation(r, next, user, getTodayIsoInTimezone(properties.find((prop) => prop.id === r.propertyId)?.timezone ?? 'UTC')));
                     return (
                       <div
                         key={r.id}
@@ -959,19 +927,23 @@ export default function HostDashboardPage() {
                             <button
                               type="button"
                               onClick={() => {
+                                if (!Number.isFinite(priceDraftUsd) || priceDraftUsd < 15 || priceDraftUsd > 10000 || !Number.isFinite(cleaningDraftUsd) || cleaningDraftUsd < 0 || cleaningDraftUsd > 2000 || !Number.isFinite(offerDraftPct) || offerDraftPct < 0 || offerDraftPct > 60) {
+                                  pushToast('Enter valid prices and an offer between 0 and 60%.', 'error');
+                                  return;
+                                }
                                 updatePropertyOverride(
                                   p.id,
                                   {
-                                    baseNightlyMinor: Math.round(priceDraftUsd * 100),
-                                    cleaningFeeMinor: Math.round(cleaningDraftUsd * 100),
+                                    baseNightlyMinor: convertMinorUnits(Math.round(priceDraftUsd * 100), 'USD', p.currencyCode),
+                                    cleaningFeeMinor: convertMinorUnits(Math.round(cleaningDraftUsd * 100), 'USD', p.currencyCode),
                                     specialOffer:
                                       offerDraftPct > 0
                                         ? {
                                             discountPercent: offerDraftPct,
                                             label: `Last-minute stay offer: ${offerDraftPct}% off`,
-                                            validUntil: '2027-03-31',
+                                            validUntil: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10),
                                           }
-                                        : undefined,
+                                        : null,
                                   },
                                   {
                                     actor: activeHost.name,
@@ -999,8 +971,8 @@ export default function HostDashboardPage() {
                             type="button"
                             onClick={() => {
                               setEditingPriceId(p.id);
-                              setPriceDraftUsd(Math.round(p.baseNightlyMinor / 100));
-                              setCleaningDraftUsd(Math.round(p.cleaningFeeMinor / 100));
+                              setPriceDraftUsd(convertMinorUnits(p.baseNightlyMinor, p.currencyCode, 'USD') / 100);
+                              setCleaningDraftUsd(convertMinorUnits(p.cleaningFeeMinor, p.currencyCode, 'USD') / 100);
                               setOfferDraftPct(p.specialOffer?.discountPercent ?? 0);
                             }}
                             className="px-4 py-2 rounded-full border border-wh-border text-xs font-semibold text-wh-navy hover:bg-wh-cream cursor-pointer self-start"
@@ -1096,8 +1068,9 @@ export default function HostDashboardPage() {
                                     label: seasonLabel.trim(),
                                     startDate: seasonStart,
                                     endDate: seasonEnd,
-                                    nightlyMinor: Math.round(seasonUsd * 100),
+                                    nightlyMinor: convertMinorUnits(Math.round(seasonUsd * 100), 'USD', p.currencyCode),
                                   };
+                                  if (!validateSeasonalRates([...(p.seasonalRates ?? []), nextRule])) { pushToast('Seasonal dates must be valid and not overlap existing rates.', 'error'); return; }
                                   updatePropertyOverride(
                                     p.id,
                                     {
