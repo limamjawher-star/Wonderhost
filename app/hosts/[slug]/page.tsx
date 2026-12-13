@@ -156,9 +156,9 @@ export default function HostStorefrontPage() {
               <button
                 type="button"
                 disabled={!msgText.trim() || !user}
-                onClick={() => {
+                onClick={async () => {
                   if (!msgText.trim() || !user) return;
-                  if (!sendMessage({
+                  if (!(await sendMessage({
                     propertyId: hostListings[0]?.id ?? `host-${host.id}`,
                     propertyTitle: hostListings[0]?.title ?? host.name,
                     hostId: host.id,
@@ -168,7 +168,7 @@ export default function HostStorefrontPage() {
                     guestId: user?.id,
                     guestEmail: user?.email,
                     guestName: user?.name,
-                  })) return;
+                  }))) return;
                   setMsgText('');
                   setMsgOpen(false);
                 }}

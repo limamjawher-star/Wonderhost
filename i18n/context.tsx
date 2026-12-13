@@ -18,6 +18,7 @@ import {
   SEED_RESERVATIONS,
 } from '@/data/reservations';
 import { SEED_REVIEWS } from '@/data/reviews';
+import type { Json, DbPropertyStatus } from '@/types/database';
 import type {
   AuditLogEntry,
   BlockedDate,
@@ -300,7 +301,7 @@ interface AppContextValue {
   ) => void;
   properties: Property[];
   publishedProperties: Property[];
-  submitHostProperty: (newProp: Property, initialBlocks?: string[]) => boolean;
+  submitHostProperty: (newProp: Property, initialBlocks?: string[]) => Promise<boolean>;
   updatePropertyOverride: (
     propertyId: string,
     patch: PropertyOverride,
@@ -313,7 +314,7 @@ interface AppContextValue {
     reservationId: string,
     nextStatus: ReservationStatus,
     actor?: string
-  ) => boolean;
+  ) => Promise<boolean>;
   blockedDates: BlockedDate[];
   toggleBlockedDate: (propertyId: string, date: string, reason?: string) => void;
   reviews: Review[];
@@ -323,7 +324,7 @@ interface AppContextValue {
     rating: number;
     authorLocation: string;
     comment: string;
-  }) => { ok: true } | { ok: false; error: string };
+  }) => Promise<{ ok: true } | { ok: false; error: string }>;
   reportReview: (reviewId: string, reason: string) => void;
   resolveReportedReview: (reviewId: string, action: 'dismiss' | 'remove', actor: string) => void;
   threads: MessageThread[];
@@ -337,7 +338,7 @@ interface AppContextValue {
     guestId?: string;
     guestEmail?: string;
     guestName?: string;
-  }) => boolean;
+  }) => Promise<boolean>;
   notifications: NotificationItem[];
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
@@ -375,6 +376,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserAccount | null>(null);
   const connectedSession = useRef<string | null>(null);
   const favoriteWrites = useRef(new Set<string>());
+  const refreshConnected = useRef<()=>Promise<void>>(async()=>{});
   const collection = getLocalCollection(localCollections, user);
   const favorites = appMode === 'demo' ? collection.favorites : connectedFavorites;
   const savedSearches = appMode === 'demo' ? collection.savedSearches : connectedSavedSearches;
@@ -566,20 +568,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const account = authRes.data.user;
       const repo = new SupabaseMarketplaceRepository(supabase);
       const [propsRes, hostCatalog] = await Promise.all([
-        repo.listPublishedProperties(),
+        repo.listPublishedProperties(Boolean(account)),
         supabase.from('host_profiles').select('id,slug,display_name,city,country,bio,languages,response_rate_pct,response_time_hours,avatar_url,is_verified,created_at'),
       ]);
       if (!active || generation !== expectedGeneration) return;
       setConnectedProperties(propsRes.ok ? propsRes.data : []);
-      if (hostCatalog.error) setHosts([]);
-      else setHosts((hostCatalog.data ?? []).map(h => ({
+      const visibleHosts=(hostCatalog.data ?? []).map(h => ({
         id:h.id, slug:h.slug, name:h.display_name, city:h.city, country:h.country,
         bio:h.bio, languages:h.languages, joinedYear:Number(h.created_at.slice(0,4)),
         responseRate:h.response_rate_pct,responseTimeHours:h.response_time_hours,
         avatarUrl:h.avatar_url ?? '',verifiedDemo:false,planId:'free' as const,status:'active' as const,
-      })));
-      if (!propsRes.ok || hostCatalog.error) {
-        setConnectedError(!propsRes.ok ? propsRes.error : hostCatalog.error?.message ?? 'Host catalog unavailable');
+      }));
+      setHosts(hostCatalog.error?[]:visibleHosts);
+      const [calendar,reviewRows]=await Promise.all([repo.readCalendar(propsRes.ok?propsRes.data:[]),repo.listReviews(account?.id,account?.email?.split('@')[0])]);
+      if (!active || generation!==expectedGeneration)return;
+      setBlockedDates(calendar.ok?calendar.data:[]);
+      setReviews(reviewRows.ok?reviewRows.data:[]);
+      if (!propsRes.ok || hostCatalog.error || !calendar.ok || !reviewRows.ok) {
+        setConnectedError(!propsRes.ok ? propsRes.error : hostCatalog.error?.message ?? (!calendar.ok?calendar.error:!reviewRows.ok?reviewRows.error:'Catalog unavailable'));
       } else setConnectedError(null);
       if (!account) { clearPrivate(); setHydrated(true); return; }
       const userId = account.id;
@@ -590,7 +596,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         supabase.from('user_preferences').select('preferred_locale,preferred_currency').eq('user_id',userId).maybeSingle(),
         supabase.from('favorites').select('property_id').eq('user_id',userId),
         supabase.from('saved_searches').select('id,label,query_string,destination,category_slug,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(20),
-        repo.listUserReservations(userId),
+        repo.listUserReservations(userId,true),
       ]);
       if (!active || generation !== expectedGeneration) return;
       const roles: UserRole[] = (rolesRes.data ?? []).map(r=>r.role as UserRole);
@@ -607,6 +613,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFavorites(favsRes.error?[]:(favsRes.data ?? []).map(f=>f.property_id));
       setSavedSearches(searchRes.error?[]:(searchRes.data ?? []).map(s=>({id:s.id,label:s.label,queryString:s.query_string,destination:s.destination ?? undefined,category:s.category_slug ?? undefined,createdAt:s.created_at})));
       setReservations(resList.ok?resList.data:[]);
+      const inbox=await repo.listThreads(propsRes.ok?propsRes.data:[],visibleHosts,userId,profileRes.data.full_name || 'Traveler');
+      if(!active || generation!==expectedGeneration)return;
+      setThreads(inbox.ok?inbox.data:[]);
+      if(!inbox.ok)setConnectedError(inbox.error);
       if(favsRes.error || searchRes.error || !resList.ok) setConnectedError(favsRes.error?.message ?? searchRes.error?.message ?? (!resList.ok?resList.error:'Account data unavailable'));
       setUser({id:userId,name:profileRes.data.full_name || account.email?.split('@')[0] || 'Account',email:account.email ?? '',role:resolvePrimaryRole(roles),roles,hostId:hostRes.data?.id ?? undefined,preferredLocale:prefLocale,preferredCurrency:prefCurrency,phone:profileRes.data.phone ?? undefined,bio:profileRes.data.bio ?? undefined,avatarUrl:profileRes.data.avatar_url ?? undefined,isDemoAccount:false});
       setHydrated(true);
@@ -615,6 +625,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const current=++generation;
       clearTimeout(timer);
       clearPrivate();
+      setConnectedProperties([]);setHosts([]);setBlockedDates([]);setReviews([]);
       // Defer API calls outside the auth callback to avoid re-entering the auth lock.
       timer=setTimeout(()=>{void loadSession(current).catch(()=>{
         if(active && generation===current){clearPrivate();setConnectedError('Connected account lookup failed.');setHydrated(true);}
@@ -623,8 +634,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{
       if(active && event!=='TOKEN_REFRESHED') schedule();
     });
+    const refresh=async()=>{const current=++generation;await loadSession(current);};
+    refreshConnected.current=refresh;
+    const onFocus=()=>{void refresh().catch(()=>{if(active)setConnectedError('Unable to refresh connected workspace.');});};
+    window.addEventListener('focus',onFocus);
     const initialTimer=setTimeout(schedule,0);
-    return ()=>{clearTimeout(initialTimer);active=false;generation++;clearTimeout(timer);subscription.unsubscribe();connectedSession.current=null;};
+    return ()=>{window.removeEventListener('focus',onFocus);clearTimeout(initialTimer);active=false;generation++;clearTimeout(timer);subscription.unsubscribe();connectedSession.current=null;refreshConnected.current=async()=>{};};
   }, [appMode, env.configError]);
 
   useEffect(() => {
@@ -1258,10 +1273,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const submitHostProperty = useCallback(
-    (newProp: Property, initialBlocks: string[] = []) => {
-      if (appMode !== 'demo') {
-        pushToast('Connected host onboarding API submission is required in connected mode.', 'info');
-        return false;
+    async (newProp: Property, initialBlocks: string[] = []) => {
+      if (appMode === 'connected') {
+        const supabase=getSupabaseBrowserClient();
+        if(!supabase || !user || connectedSession.current!==user.id || !ownsHost(user,newProp.hostId))return false;
+        const error=listingSubmissionError(newProp);
+        if(error){pushToast(error,'error');return false;}
+        const owner=user.id;
+        const result=await new SupabaseMarketplaceRepository(supabase).saveListing(newProp,owner,initialBlocks);
+        if(connectedSession.current!==owner)return false;
+        if(!result.ok){pushToast(result.error,'error');return false;}
+        await refreshConnected.current().catch(()=>pushToast('Listing saved; refresh to reload the workspace.','info'));
+        return true;
       }
       if (!ownsHost(user, newProp.hostId) || !hosts.some((h) => h.id === newProp.hostId && h.status !== 'suspended') || !validateSeasonalRates(newProp.seasonalRates ?? [])) return false;
       const nextStatus: PropertyStatus =
@@ -1323,7 +1346,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       auditMeta?: { actor: string; action: string; details: string },
       actorIsAdmin = false
     ) => {
-      if (appMode !== 'demo') return;
+      if (appMode === 'connected') {
+        const supabase=getSupabaseBrowserClient();
+        if(!supabase || !user || connectedSession.current!==user.id)return;
+        const owner=user.id;
+        const target=properties.find(p=>p.id===propertyId);
+        if(!target)return;
+        if(actorIsAdmin){
+          if(!isActiveAdmin(user))return;
+          const nextStatus=(patch.status ?? target.status) as DbPropertyStatus;
+          void new SupabaseMarketplaceRepository(supabase).moderateListing({propertyId,nextStatus,reason:patch.rejectionReason ?? patch.moderationNote,selected:patch.selected}).then(async result=>{
+            if(connectedSession.current!==owner)return;
+            if(!result.ok){pushToast(result.error,'error');return;}
+            await refreshConnected.current();pushToast('Listing moderation saved','success');
+          }).catch(()=>pushToast('Unable to refresh listing status.','error'));
+          return;
+        }
+        if(!ownsHost(user,target.hostId))return;
+        if(patch.seasonalRates && !validateSeasonalRates(patch.seasonalRates)){pushToast('Enter valid seasonal rates.','error');return;}
+        const payload=JSON.parse(JSON.stringify(patch)) as Json;
+        void supabase.rpc('edit_listing',{p_id:propertyId,p_patch:payload}).then(async ({error})=>{
+          if(connectedSession.current!==owner)return;
+          if(error){pushToast(error.message,'error');return;}
+          await refreshConnected.current();pushToast('Listing updated','success');
+        }).catch(()=>pushToast('Unable to update listing.','error'));
+        return;
+      }
       const target = properties.find((p) => p.id === propertyId);
       if (!target || (actorIsAdmin ? !isActiveAdmin(user) : !ownsHost(user, target.hostId))) return;
       if (!actorIsAdmin && patch.selected !== undefined) return;
@@ -1448,26 +1496,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const transitionReservation = useCallback(
-    (reservationId: string, nextStatus: ReservationStatus, actor = 'Host'): boolean => {
+    async (reservationId: string, nextStatus: ReservationStatus, actor = 'Host'): Promise<boolean> => {
       if (appMode === 'connected') {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return false;
-        const repo = new SupabaseMarketplaceRepository(supabase);
-        void repo
-          .transitionReservationStatus({ reservationId, nextStatus })
-          .then((res) => {
-            if (!res.ok) {
-              pushToast(res.error, 'error');
-              return;
-            }
-            setReservations((prev) =>
-              prev.map((r) =>
-                r.id === reservationId ? { ...r, status: res.data.status } : r
-              )
-            );
-            pushToast(`Reservation marked ${res.data.status}`, 'success');
-          });
-        return true;
+        const supabase=getSupabaseBrowserClient();
+        if(!supabase || !user || connectedSession.current!==user.id)return false;
+        const owner=user.id;
+        const result=await new SupabaseMarketplaceRepository(supabase).transitionReservationStatus({reservationId,nextStatus});
+        if(connectedSession.current!==owner)return false;
+        if(!result.ok){pushToast(result.error,'error');return false;}
+        setReservations(prev=>prev.map(r=>r.id===reservationId?{...r,status:result.data.status}:r));
+        await refreshConnected.current().catch(()=>{});
+        pushToast('Reservation updated','success');return true;
       }
 
       const target = reservations.find((r) => r.id === reservationId);
@@ -1538,7 +1577,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleBlockedDate = useCallback(
     (propertyId: string, date: string, reason = 'Host block') => {
-      if (appMode !== 'demo' || !parseIsoDateUtc(date)) return;
+      if (!parseIsoDateUtc(date)) return;
+      if (appMode==='connected') {
+        const supabase=getSupabaseBrowserClient();const target=properties.find(p=>p.id===propertyId);
+        if(!supabase || !user || !target || !ownsHost(user,target.hostId) || connectedSession.current!==user.id)return;
+        const owner=user.id;const available=blockedDates.some(b=>b.propertyId===propertyId && b.date===date);
+        void supabase.rpc('set_inventory_day',{p_id:propertyId,p_date:date,p_available:available}).then(async ({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}await refreshConnected.current();}).catch(()=>pushToast('Unable to update calendar.','error'));
+        return;
+      }
       const target = properties.find((p) => p.id === propertyId);
       if (!target || !ownsHost(user, target.hostId)) return;
       if (date < getTodayIsoInTimezone(target.timezone)) return;
@@ -1560,15 +1606,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addReview = useCallback(
-    (params: {
+    async (params: {
       propertyId: string;
       reservationId: string;
       rating: number;
       authorLocation: string;
       comment: string;
-    }): { ok: true } | { ok: false; error: string } => {
-      if (appMode !== 'demo') {
-        return { ok: false, error: 'Review persistence requires database connection.' };
+    }): Promise<{ ok: true } | { ok: false; error: string }> => {
+      if (appMode === 'connected') {
+        const supabase=getSupabaseBrowserClient();
+        if(!supabase || !user || connectedSession.current!==user.id)return {ok:false,error:'Sign in to review.'};
+        if(!reviewSubmissionSchema.safeParse(params).success)return {ok:false,error:'Enter a valid review.'};
+        const owner=user.id;
+        const {error}=await supabase.from('reviews').insert({property_id:params.propertyId,reservation_id:params.reservationId,author_user_id:owner,author_location:params.authorLocation.trim(),rating:params.rating,comment:params.comment.trim()});
+        if(error)return {ok:false,error:error.message};
+        if(connectedSession.current===owner)await refreshConnected.current().catch(()=>{});
+        pushToast(translate(locale,'reviewSubmitted'),'success');return {ok:true};
       }
       if (!reviewSubmissionSchema.safeParse(params).success) return { ok: false, error: 'Enter a valid rating, location and review.' };
       const res = reservations.find((r) => r.id === params.reservationId);
@@ -1666,7 +1719,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const sendMessage = useCallback(
-    (params: {
+    async (params: {
       propertyId: string;
       propertyTitle: string;
       hostId: string;
@@ -1677,9 +1730,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       guestEmail?: string;
       guestName?: string;
     }) => {
-      if (appMode !== 'demo') {
-        pushToast('Connected messaging inbox is planned for Phase 2B.', 'info');
-        return false;
+      if (appMode === 'connected') {
+        const supabase=getSupabaseBrowserClient();
+        if(!supabase || !user || connectedSession.current!==user.id || !params.text.trim() || params.text.trim().length>1000)return false;
+        const owner=user.id;
+        const thread=threads.find(th=>th.propertyId===params.propertyId && th.hostId===params.hostId && th.guestId===(params.sender==='host'?params.guestId:owner));
+        if(!thread && params.sender==='host')return false;
+        const response=thread ? await supabase.from('messages').insert({conversation_id:thread.id,sender_user_id:owner,body:params.text.trim()}) : await supabase.rpc('start_conversation',{p_property_id:params.propertyId,p_body:params.text.trim()});
+        if(connectedSession.current!==owner)return false;
+        if(response.error){pushToast(response.error.message,'error');return false;}
+        await refreshConnected.current().catch(()=>{});
+        pushToast('Message sent','success');return true;
       }
       if (!user || user.status === 'suspended' || !params.text.trim() || params.text.trim().length > 1000) {
         pushToast('Sign in and enter a message of up to 1000 characters.', 'error');

@@ -1194,10 +1194,10 @@ export default function HostDashboardPage() {
                           ))}
                         </div>
                         <form
-                          onSubmit={(e) => {
+                          onSubmit={async (e) => {
                             e.preventDefault();
                             if (!draftReply.trim()) return;
-                            if (!sendMessage({
+                            if (!(await sendMessage({
                               propertyId: th.propertyId,
                               propertyTitle: th.propertyTitle,
                               hostId: th.hostId,
@@ -1207,7 +1207,7 @@ export default function HostDashboardPage() {
                               guestId: th.guestId,
                               guestEmail: th.guestEmail,
                               guestName: th.guestName,
-                            })) return;
+                            }))) return;
                             setReplyDrafts((prev) => ({ ...prev, [th.id]: '' }));
                           }}
                           className="flex gap-2"

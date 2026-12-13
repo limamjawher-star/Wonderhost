@@ -94,7 +94,6 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
 
   const userReservations = useMemo(() => {
     if (!user) return [];
-    if (appMode === 'connected') return reservations;
     return reservations.filter((r) => matchesGuest(r, user));
   }, [appMode, reservations, user]);
 
@@ -154,7 +153,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
     { id: 'profile', label: t('tabProfile'), icon: Settings },
   ];
 
-  const handleSubmitReview = (e: React.FormEvent) => {
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reviewTarget) return;
     setReviewError('');
@@ -167,7 +166,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
       setReviewError(parsed.error.issues[0]?.message ?? 'Please complete all review fields.');
       return;
     }
-    const res = addReview({
+    const res = await addReview({
       propertyId: reviewTarget.propertyId,
       reservationId: reviewTarget.id,
       rating: parsed.data.rating,
@@ -547,17 +546,17 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
                     ))}
                   </div>
                   <form
-                    onSubmit={(e) => {
+                    onSubmit={async (e) => {
                       e.preventDefault();
                       if (!replyText.trim()) return;
-                      if (!sendMessage({
+                      if (!(await sendMessage({
                         propertyId: activeThread.propertyId,
                         propertyTitle: activeThread.propertyTitle,
                         hostId: activeThread.hostId,
                         hostName: activeThread.hostName,
                         text: replyText.trim(),
                         sender: 'guest',
-                      })) return;
+                      }))) return;
                       setReplyText('');
                     }}
                     className="pt-3 border-t border-wh-border flex gap-2"
@@ -810,8 +809,8 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
                 selectedReservation.status === 'confirmed') && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (transitionReservation(
+                  onClick={async () => {
+                    if (await transitionReservation(
                       selectedReservation.id,
                       'cancelled',
                       user?.name ?? 'Traveler'
@@ -936,15 +935,15 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
           onClick={() => setHostModalOpen(false)}
         >
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const created = activateHostProfile({
+              const created = await activateHostProfile({
                 city: hostCity,
                 country: hostCountry,
                 bio: hostBio,
               });
-              setHostModalOpen(false);
               if (created) {
+                setHostModalOpen(false);
                 router.push('/host/onboarding');
               }
             }}

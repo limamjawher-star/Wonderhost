@@ -52,3 +52,5 @@ Final local certification increment: shared draft validation, timezone and photo
 Hosted migrations harden RLS, conversations, reviews, inventory and indexes. Connected session hydration now fails closed, clears old-account records, defers auth callbacks and scopes saved searches/favorites to authenticated database users. No production deployment or booking activation. Browser sign-in, storage uploads, complete host CRUD, connected messaging/reviews UI and real concurrency certification remain pending.
 
 Connected host profile activation and owner-scoped profile edits use the verified hosted RPC and restricted column grants. Host listing creation and booking remain gated; no production activation or hosted browser validation claimed.
+
+Connected operational integration branch: catalog/owner inventory queries, private signed photo URLs, uploads with orphan cleanup, atomic listing submission, host edits, moderation, date blocks, booking transitions, inbox and reviews use Supabase. Real authenticated browser and actual storage object testing remain release gates. Existing local UI retained; no paid service activation.

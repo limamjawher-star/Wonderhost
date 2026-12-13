@@ -125,7 +125,7 @@ export default function AdminDashboardPage() {
       },
       true
     );
-    pushToast(`${title} approved and published`, 'success');
+    if(appMode==='demo')pushToast(`${title} approved and published`, 'success');
   };
 
   const handleRequestChanges = (id: string, title: string) => {
@@ -143,7 +143,7 @@ export default function AdminDashboardPage() {
     );
     setChangesId(null);
     setChangesNote('');
-    pushToast(`Requested changes for ${title}`, 'info');
+    if(appMode==='demo')pushToast(`Requested changes for ${title}`, 'info');
   };
 
   const handleReject = (id: string, title: string) => {
@@ -160,7 +160,7 @@ export default function AdminDashboardPage() {
     );
     setRejectId(null);
     setRejectReason('');
-    pushToast(`${title} rejected`, 'info');
+    if(appMode==='demo')pushToast(`${title} rejected`, 'info');
   };
 
   const handleSuspend = (id: string, title: string) => {
@@ -174,7 +174,7 @@ export default function AdminDashboardPage() {
       },
       true
     );
-    pushToast(`${title} suspended`, 'info');
+    if(appMode==='demo')pushToast(`${title} suspended`, 'info');
   };
 
   const handleToggleCurrency = (code: CurrencyCode) => {

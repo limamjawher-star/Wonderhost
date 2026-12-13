@@ -381,7 +381,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
     pushToast(t('bookingConfirmedTitle'), 'success');
   };
 
-  const handleSubmitReview = (e: React.FormEvent) => {
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eligibleReviewReservation) return;
     setReviewError('');
@@ -394,7 +394,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
       setReviewError(parsed.error.issues[0]?.message ?? 'Please complete all review fields.');
       return;
     }
-    const res = addReview({
+    const res = await addReview({
       propertyId: property.id,
       reservationId: eligibleReviewReservation.id,
       rating: parsed.data.rating,
@@ -1292,17 +1292,17 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if (!hostMsgText.trim()) return;
                   if (!user) { pushToast('Sign in to message this host.', 'error'); return; }
-                  if (!sendMessage({
+                  if (!(await sendMessage({
                     propertyId: property.id,
                     propertyTitle: property.title,
                     hostId: host.id,
                     hostName: host.name,
                     text: hostMsgText.trim(),
                     sender: 'guest',
-                  })) return;
+                  }))) return;
                   setHostMsgText('');
                   setContactHostOpen(false);
                 }}
