@@ -345,7 +345,7 @@ interface AppContextValue {
   platformSettings: PlatformSettings;
   updatePlatformSettings: (patch: Partial<PlatformSettings>, actor?: string) => void;
   contactInquiries: ContactInquiry[];
-  submitContactInquiry: (params: { name: string; email: string; message: string }) => void;
+  submitContactInquiry: (params: { name: string; email: string; message: string }) => Promise<boolean>;
   auditLog: AuditLogEntry[];
   addAuditEntry: (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => void;
   toasts: ToastItem[];
@@ -553,7 +553,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSavedSearches([]);
       setReservations([]);
       setThreads([]);
-      setNotifications([]);
+      setNotifications([]);setAuditLog([]);setContactInquiries([]);setUsers([]);
     };
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
@@ -621,6 +621,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const inbox=await repo.listThreads(propsRes.ok?propsRes.data:[],visibleHosts,userId,profileRes.data.full_name || 'Traveler');
       if(!active || generation!==expectedGeneration)return;
       setThreads(inbox.ok?inbox.data:[]);
+      const noticeRes=await supabase.from('notifications').select('*').eq('user_id',userId).eq('channel','in_app').order('created_at',{ascending:false}).limit(60);
+      if(!active || generation!==expectedGeneration)return;
+      setNotifications(noticeRes.error?[]:(noticeRes.data ?? []).map(n=>({id:n.id,userId:n.user_id,roleTarget:'all',title:n.title,body:n.body,href:['/account','/account/trips','/host/dashboard'].includes(n.href)?n.href:'/account',read:!!n.read_at,createdAt:n.created_at,type:(['reservation','message','listing','review'].includes(n.notification_type)?n.notification_type:'system') as NotificationItem['type']})));
+      if(noticeRes.error)setConnectedError(noticeRes.error.message);
+      if(roles.includes('admin')){
+        const [reports,audit,inquiries,accounts,accountRoles]=await Promise.all([
+          supabase.from('content_reports').select('target_id,reason').eq('target_type','review').in('status',['open','reviewing']).limit(200),
+          supabase.from('audit_logs').select('*').order('created_at',{ascending:false}).limit(120),
+          supabase.from('contact_inquiries').select('id,name,email,message,created_at').order('created_at',{ascending:false}).limit(100),
+          supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false}).limit(200),
+          supabase.from('user_roles').select('user_id,role').limit(600),
+        ]);
+        if(!active || generation!==expectedGeneration)return;
+        if(reports.error || audit.error || inquiries.error || accounts.error || accountRoles.error)setConnectedError('Some administration data could not be loaded.');
+        if(reviewRows.ok && !reports.error)setReviews(reviewRows.data.map(r=>{const report=reports.data?.find(x=>x.target_id===r.id);return report?{...r,reported:true,reportReason:report.reason}:r;}));
+        setAuditLog(audit.error?[]:(audit.data ?? []).map(r=>({id:r.id,timestamp:r.created_at,actor:r.actor_label,action:r.action,targetType:(r.target_type==='storage'?'platform':r.target_type) as AuditLogEntry['targetType'],targetId:r.target_id,targetLabel:r.target_label,details:r.details})));
+        setContactInquiries(inquiries.error?[]:(inquiries.data ?? []).map(r=>({id:r.id,name:r.name,email:r.email,message:r.message,createdAt:r.created_at})));
+        setUsers(accounts.error || accountRoles.error?[]:(accounts.data ?? []).map(a=>{const assigned=(accountRoles.data ?? []).filter(r=>r.user_id===a.id).map(r=>r.role as UserRole);return {id:a.id,name:a.full_name,email:a.email,role:resolvePrimaryRole(assigned),roles:assigned,preferredLocale:'en',preferredCurrency:'USD',createdAt:a.created_at,isDemoAccount:false};}));
+      }else{setAuditLog([]);setContactInquiries([]);setUsers([]);}
       if(!inbox.ok)setConnectedError(inbox.error);
       if(favsRes.error || searchRes.error || !resList.ok) setConnectedError(favsRes.error?.message ?? searchRes.error?.message ?? (!resList.ok?resList.error:'Account data unavailable'));
       setUser({id:userId,name:profileRes.data.full_name || account.email?.split('@')[0] || 'Account',email:account.email ?? '',role:resolvePrimaryRole(roles),roles,hostId:hostRes.data?.id ?? undefined,preferredLocale:prefLocale,preferredCurrency:prefCurrency,phone:profileRes.data.phone ?? undefined,bio:profileRes.data.bio ?? undefined,avatarUrl:profileRes.data.avatar_url ?? undefined,isDemoAccount:false});
@@ -722,20 +741,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const markNotificationRead = useCallback((id: string) => {
+    if(appMode==='connected'){
+      const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id)return;
+      const owner=user.id;
+      void supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',owner).select('id').maybeSingle().then(({data,error})=>{if(connectedSession.current!==owner)return;if(error || !data){pushToast(error?.message ?? 'Notification unavailable','error');return;}setNotifications(prev=>prev.map(n=>n.id===id?{...n,read:true}:n));});
+      return;
+    }
     setNotifications((prev) => {
       const next = prev.map((n) => (n.id === id && canSeeNotification(n, user) ? { ...n, read: true } : n));
       persistLocalRecord(STORAGE_KEYS.notifications, next);
       return next;
     });
-  }, [user]);
+  }, [appMode, pushToast, user]);
 
   const markAllNotificationsRead = useCallback(() => {
+    if(appMode==='connected'){
+      const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id)return;
+      const owner=user.id;
+      void supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',owner).is('read_at',null).select('id').then(({data,error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}const ids=new Set((data ?? []).map(n=>n.id));setNotifications(prev=>prev.map(n=>ids.has(n.id)?{...n,read:true}:n));});
+      return;
+    }
     setNotifications((prev) => {
       const next = prev.map((n) => canSeeNotification(n, user) ? { ...n, read: true } : n);
       persistLocalRecord(STORAGE_KEYS.notifications, next);
       return next;
     });
-  }, [user]);
+  }, [appMode, pushToast, user]);
 
   const addAuditEntry = useCallback(
     (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => {
@@ -1681,8 +1712,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const reportReview = useCallback(
     (reviewId: string, reason: string) => {
-      if (appMode !== 'demo') {
-        pushToast('Review reporting requires database persistence.', 'info');
+      if (appMode === 'connected') {
+        const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id){pushToast('Sign in to report a review.','info');return;}
+        const owner=user.id;
+        void supabase.rpc('report_review',{p_id:reviewId,p_reason:reason}).then(({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}pushToast(translate(locale,'reportSubmitted'),'success');});
         return;
       }
       setReviews((prev) => {
@@ -1701,12 +1734,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       pushToast(translate(locale, 'reportSubmitted'), 'info');
     },
-    [appMode, locale, pushNotification, pushToast]
+    [appMode, locale, pushNotification, pushToast,user]
   );
 
   const resolveReportedReview = useCallback(
     (reviewId: string, action: 'dismiss' | 'remove', actor: string) => {
-      if (appMode !== 'demo' || !isActiveAdmin(user)) return;
+      if (!isActiveAdmin(user)) return;
+      if(appMode==='connected'){
+        const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id)return;
+        const owner=user.id;
+        void Promise.resolve(supabase.rpc('resolve_review_report',{p_id:reviewId,p_remove:action==='remove'})).then(async ({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}await refreshConnected.current();pushToast('Review moderation saved','success');}).catch(()=>pushToast('Unable to refresh review reports','error'));
+        return;
+      }
       const target = reviews.find((r) => r.id === reviewId);
       setReviews((prev) => {
         const next =
@@ -1861,7 +1900,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const submitContactInquiry = useCallback(
-    (params: { name: string; email: string; message: string }) => {
+    async (params: { name: string; email: string; message: string }):Promise<boolean> => {
+      if(appMode==='connected'){
+        const supabase=getSupabaseBrowserClient();if(!supabase || !user || connectedSession.current!==user.id){pushToast('Sign in to submit a support request.','info');return false;}
+        const owner=user.id;
+        const {error}=await supabase.rpc('submit_contact',{p_message:params.message});
+        if(connectedSession.current!==owner)return false;
+        if(error){pushToast(error.message,'error');return false;}
+        pushToast('Support inquiry received','success');return true;
+      }
       const inquiry: ContactInquiry = {
         id: `inq-${Date.now()}`,
         name: params.name.trim(),
@@ -1882,8 +1929,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         type: 'system',
       });
       pushToast(translate(locale, 'contactSuccessNotice'), 'success');
+      return true;
     },
-    [locale, pushNotification, pushToast]
+    [appMode,locale, pushNotification, pushToast,user]
   );
 
   const requestExpandSearch = useCallback(() => {

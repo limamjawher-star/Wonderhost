@@ -628,6 +628,8 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      notifications: { Row:{id:string;user_id:string;notification_type:string;title:string;body:string;href:string;channel:string;read_at:string|null;created_at:string};Insert:never;Update:{read_at:string|null};Relationships:[] };
+      contact_inquiries:{Row:{id:string;user_id:string;name:string;email:string;message:string;created_at:string};Insert:never;Update:never;Relationships:[]};
       content_reports: {
         Row: {
           id: string;
@@ -672,6 +674,9 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      report_review:{Args:{p_id:string;p_reason:string};Returns:string};
+      resolve_review_report:{Args:{p_id:string;p_remove:boolean};Returns:boolean};
+      submit_contact:{Args:{p_message:string};Returns:string};
       save_listing:{Args:{p_payload:Json;p_submit?:boolean};Returns:string};
       edit_listing:{Args:{p_id:string;p_patch:Json};Returns:string};
       set_inventory_day:{Args:{p_id:string;p_date:string;p_available:boolean};Returns:boolean};
