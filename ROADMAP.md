@@ -36,3 +36,7 @@
 - Verify the standalone deployment output, existing traveler/host/admin journeys and real transport interruption recovery.
 - Remove unused development packages and duplicate assets; preserve the original public photography.
 - Measure production bundle and browser performance separately from field Core Web Vitals. Keep indexing and hosted services inactive.
+
+## Final local certification
+- Complete representative onboarding, messaging, review and persistence browser tests; keep design unchanged.
+- See COMMERCIAL_BACKEND_HANDOVER.md for the explicit gates before hosted integration and public launch.

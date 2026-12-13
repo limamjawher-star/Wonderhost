@@ -158,7 +158,7 @@ export default function HostStorefrontPage() {
                 disabled={!msgText.trim() || !user}
                 onClick={() => {
                   if (!msgText.trim() || !user) return;
-                  sendMessage({
+                  if (!sendMessage({
                     propertyId: hostListings[0]?.id ?? `host-${host.id}`,
                     propertyTitle: hostListings[0]?.title ?? host.name,
                     hostId: host.id,
@@ -168,7 +168,7 @@ export default function HostStorefrontPage() {
                     guestId: user?.id,
                     guestEmail: user?.email,
                     guestName: user?.name,
-                  });
+                  })) return;
                   setMsgText('');
                   setMsgOpen(false);
                 }}

@@ -1,4 +1,18 @@
 import { z } from 'zod';
+import type { Property } from '@/data/types';
+import { parseIsoDateUtc } from './dates';
+import { validateSeasonalRates } from './pricing';
+import { convertMinorUnits } from './currency';
+
+export function isValidTimezone(value: string): boolean {
+  try { new Intl.DateTimeFormat('en', { timeZone: value.trim() }); return Boolean(value.trim()); } catch { return false; }
+}
+
+export function isListingPhoto(value: string): boolean {
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) return true;
+  if (/^\/images\/[a-zA-Z0-9/_-]+\.(jpg|jpeg|png|webp)$/i.test(value) && !value.includes('..')) return true;
+  try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }
+}
 
 export const signInSchema = z.object({
   email: z.string().email('Please enter a valid email address.'),
@@ -52,7 +66,7 @@ export const onboardingStepSchemas = [
     city: z.string().min(2, 'City is required.'),
     region: z.string().min(2, 'Region or state is required.'),
     country: z.string().min(2, 'Country is required.'),
-    timezone: z.string().min(3, 'Timezone is required.'),
+    timezone: z.string().trim().refine(isValidTimezone, 'Enter a valid IANA timezone.'),
   }),
   // Step 3: Details
   z.object({
@@ -73,7 +87,7 @@ export const onboardingStepSchemas = [
   }),
   // Step 6: Photos
   z.object({
-    photos: z.array(z.string().min(1)).min(1, 'Add at least one photo URL or sample.'),
+    photos: z.array(z.string().refine(isListingPhoto, 'Use a valid HTTPS image URL or upload a photo.')).min(1, 'Add at least one photo.').max(20),
   }),
   // Step 7: Description
   z.object({
@@ -88,7 +102,7 @@ export const onboardingStepSchemas = [
   // Step 9: Availability
   z.object({
     instantBook: z.boolean(),
-    blockedInitialDates: z.array(z.string()),
+    blockedInitialDates: z.array(z.string().refine(value => Boolean(parseIsoDateUtc(value)), 'Invalid blocked date.')),
   }),
   // Step 10: House rules
   z.object({
@@ -115,7 +129,29 @@ export const bookingRequestSchema = z.object({
 });
 
 export const reviewSubmissionSchema = z.object({
-  rating: z.number().min(1).max(5),
-  authorLocation: z.string().min(2, 'Please enter your city or country.'),
-  comment: z.string().min(15, 'Please write at least 15 characters about your stay.').max(1000),
+  rating: z.number().int().min(1).max(5),
+  authorLocation: z.string().trim().min(2, 'Please enter your city or country.').max(100),
+  comment: z.string().trim().min(15, 'Please write at least 15 characters about your stay.').max(1000),
 });
+
+/** Shared guard for the wizard, dashboard draft submission and moderation. */
+export function listingSubmissionError(property: Property): string | null {
+  const payloads = [
+    {category:property.category},
+    {city:property.city.trim(),region:property.region.trim(),country:property.country.trim(),timezone:property.timezone},
+    {title:property.title.trim(),bedrooms:property.bedrooms,beds:property.beds,bathrooms:property.bathrooms},
+    {maxGuests:property.maxGuests,minStayNights:property.minStayNights},
+    {amenities:property.amenities,wifiMbps:property.wifiMbps},
+    {photos:property.images},
+    {description:property.description.trim(),highlights:property.highlights},
+    {nightlyUsd:convertMinorUnits(property.baseNightlyMinor,property.currencyCode,'USD')/100,cleaningFeeUsd:convertMinorUnits(property.cleaningFeeMinor,property.currencyCode,'USD')/100},
+    {instantBook:property.instantBook,blockedInitialDates:[]},
+    {cancellationPolicy:property.cancellationPolicy,houseRules:property.houseRules},
+  ];
+  for (let i=0;i<payloads.length;i++) {
+    const result=onboardingStepSchemas[i].safeParse(payloads[i]);
+    if (!result.success) return result.error.issues[0]?.message ?? 'Complete the listing details.';
+  }
+  if (!validateSeasonalRates(property.seasonalRates ?? [])) return 'Seasonal rates must be valid and non-overlapping.';
+  return null;
+}

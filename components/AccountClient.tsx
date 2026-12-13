@@ -550,14 +550,14 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (!replyText.trim()) return;
-                      sendMessage({
+                      if (!sendMessage({
                         propertyId: activeThread.propertyId,
                         propertyTitle: activeThread.propertyTitle,
                         hostId: activeThread.hostId,
                         hostName: activeThread.hostName,
                         text: replyText.trim(),
                         sender: 'guest',
-                      });
+                      })) return;
                       setReplyText('');
                     }}
                     className="pt-3 border-t border-wh-border flex gap-2"
@@ -566,6 +566,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
                       type="text"
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
+                      maxLength={1000}
                       placeholder="Write a message..."
                       className="flex-1 px-4 py-2 rounded-full border border-wh-border text-sm"
                     />

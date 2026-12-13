@@ -240,3 +240,14 @@ test('half-open availability checks protect long existing stays and reject malfo
   assert.equal(hasBlockedOverlap(reservation.propertyId, '2028-03-01', '2028-03-05', [], [reservation]), false);
   assert.equal(canAcceptOrConfirmReservation({ reservation: {...reservation, status:'pending', checkIn:'2027-03-05', checkOut:'2027-03-01'}, nextStatus:'accepted', blockedDates:[], allReservations:[] }).ok, false);
 });
+
+
+test('listing submission checks drafts, unsafe photo schemes and real timezones', async () => {
+ const { listingSubmissionError, isListingPhoto, isValidTimezone } = await import('./schemas');
+ assert.ok(listingSubmissionError({...SEED_PROPERTIES[0], description:''}));
+ assert.ok(listingSubmissionError({...SEED_PROPERTIES[0], timezone:'Unknown/City'}));
+ assert.equal(isValidTimezone('Europe/Paris'),true);
+ assert.equal(isListingPhoto('javascript:alert(1)'),false);
+ assert.equal(isListingPhoto('https://example.com/photo.jpg'),true);
+ assert.equal(isListingPhoto('/images/stays/chalet.jpg'),true);
+});

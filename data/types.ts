@@ -102,6 +102,7 @@ export interface Property {
   timezone: string;
   lat: number;
   lng: number;
+  mapLocationKnown?: boolean;
   baseNightlyMinor: number; // integer minor units in currencyCode (USD cents by default)
   cleaningFeeMinor: number;
   currencyCode: CurrencyCode;

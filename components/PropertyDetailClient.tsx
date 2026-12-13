@@ -1276,6 +1276,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
             </div>
             <textarea
               rows={4}
+              maxLength={1000}
               value={hostMsgText}
               onChange={(e) => setHostMsgText(e.target.value)}
               placeholder={`Ask ${host.name} about ${property.title}...`}
@@ -1294,14 +1295,14 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
                 onClick={() => {
                   if (!hostMsgText.trim()) return;
                   if (!user) { pushToast('Sign in to message this host.', 'error'); return; }
-                  sendMessage({
+                  if (!sendMessage({
                     propertyId: property.id,
                     propertyTitle: property.title,
                     hostId: host.id,
                     hostName: host.name,
                     text: hostMsgText.trim(),
                     sender: 'guest',
-                  });
+                  })) return;
                   setHostMsgText('');
                   setContactHostOpen(false);
                 }}
