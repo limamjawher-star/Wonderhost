@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       NEXT_PUBLIC_APP_MODE: demo
@@ -20,6 +20,10 @@ jobs:
       - run: bunx --no-install tsc --noEmit
       - run: bun test lib/marketplace.test.ts lib/phase2a.test.ts lib/phase3.test.ts
       - run: bun run build
+      - name: Install browser verification tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wonderhost-browser" --no-package-lock --no-save playwright@1.56.1
+          "$RUNNER_TEMP/wonderhost-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Production server smoke test
         run: |
           set -euo pipefail
@@ -37,3 +41,4 @@ jobs:
             test "$code" = 200
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/reservations)" = 503
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-local-browser.mjs

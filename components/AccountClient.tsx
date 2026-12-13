@@ -37,6 +37,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
   const router = useRouter();
   const {
     appMode,
+    hydrated,
     connectedError,
     t,
     locale,
@@ -269,6 +270,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              disabled={!hydrated}
               onClick={() => signInDemo(SEED_USERS[0])}
               className="px-4 py-1.5 rounded-full bg-wh-navy text-wh-white text-xs font-semibold cursor-pointer"
             >
@@ -808,12 +810,11 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
                 <button
                   type="button"
                   onClick={() => {
-                    transitionReservation(
+                    if (transitionReservation(
                       selectedReservation.id,
                       'cancelled',
                       user?.name ?? 'Traveler'
-                    );
-                    setSelectedReservation(null);
+                    )) setSelectedReservation(null);
                   }}
                   className="px-4 py-2 rounded-full border border-wh-error text-wh-error text-xs font-semibold hover:bg-wh-error/5 cursor-pointer"
                 >

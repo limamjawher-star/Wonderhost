@@ -131,6 +131,8 @@ export const SEED_MESSAGE_THREADS: MessageThread[] = [
     propertyTitle: 'Cedar Peak Chalet',
     hostId: 'host-1',
     hostName: 'Nadia Ben Salem',
+    guestId: 'user-traveler-1',
+    guestEmail: 'amira@wonderhost.example',
     guestName: 'Amira Haddad',
     updatedAt: futureIsoDate(-1),
     messages: [
