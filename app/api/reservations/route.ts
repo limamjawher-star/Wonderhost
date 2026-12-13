@@ -61,8 +61,8 @@ export async function POST(request: NextRequest) {
     adults: parsed.data.adults,
     children: parsed.data.children,
     infants: parsed.data.infants,
-    guestName: parsed.data.guestName,
-    guestEmail: parsed.data.guestEmail,
+    guestName: auth.data.fullName.trim() || parsed.data.guestName,
+    guestEmail: auth.data.email,
     messageToHost: parsed.data.messageToHost,
     idempotencyKey,
   });

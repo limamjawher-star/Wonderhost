@@ -77,6 +77,10 @@ export async function getServerAuthContext(): Promise<AuthGuardResult<ServerAuth
       .maybeSingle(),
   ]);
 
+  if (profileRes.error || hostRes.error || prefsRes.error || !profileRes.data) {
+    return { ok: false, status: 500, code: 'ACCOUNT_LOOKUP_FAILED', error: 'Failed to verify account details from database.' };
+  }
+
   if (rolesRes.error) {
     return {
       ok: false,
@@ -88,7 +92,7 @@ export async function getServerAuthContext(): Promise<AuthGuardResult<ServerAuth
 
   const roles: DbAppRole[] = (rolesRes.data ?? []).map((r) => r.role);
   if (roles.length === 0) {
-    roles.push('traveler');
+    return { ok: false, status: 403, code: 'NO_ACCOUNT_ROLE', error: 'No authorized account role was found.' };
   }
 
   return {
