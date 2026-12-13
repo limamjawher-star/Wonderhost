@@ -11,9 +11,10 @@ import { StayImage } from './StayImage';
 interface PropertyCardProps {
   property: Property;
   priority?: boolean;
+  comparison?: {selected:boolean;disabled:boolean;label:string;removeLabel:string;onToggle:()=>void};
 }
 
-export function PropertyCard({ property, priority = false }: PropertyCardProps) {
+export function PropertyCard({ property, priority = false, comparison }: PropertyCardProps) {
   const { t, formatPrice, isFavorite, toggleFavorite } = useApp();
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
@@ -61,7 +62,7 @@ export function PropertyCard({ property, priority = false }: PropertyCardProps) 
       >
         <Link href={`/stays/${property.slug}`} className="block">
           <StayImage
-            src={images[activeIndex]}
+            src={images[activeIndex % images.length]}
             alt={`${property.title} in ${property.city}, ${property.country}`}
             category={property.category}
             priority={priority}
@@ -168,6 +169,7 @@ export function PropertyCard({ property, priority = false }: PropertyCardProps) 
           )}
         </div>
       </Link>
+      {comparison && <button type="button" aria-pressed={comparison.selected} aria-label={(comparison.selected?comparison.removeLabel:comparison.label)+': '+property.title} disabled={comparison.disabled} onClick={comparison.onToggle} className="mt-2 self-start rounded-full border border-wh-border px-3 py-1.5 text-xs font-medium text-wh-navy aria-pressed:bg-wh-navy aria-pressed:text-wh-white disabled:opacity-40">{comparison.selected?'✓ ':''}{comparison.label}</button>}
     </article>
   );
 }

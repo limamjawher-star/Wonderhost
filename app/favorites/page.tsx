@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 import { PropertyCard } from '@/components/PropertyCard';
+import { StayComparison,useStayComparison } from '@/components/StayComparison';
 import { useApp } from '@/i18n/context';
 
 export default function FavoritesPage() {
@@ -14,6 +15,7 @@ export default function FavoritesPage() {
     [publishedProperties, favorites]
   );
 
+  const comparison=useStayComparison(publishedProperties);
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10 min-h-[65vh]">
       <div className="space-y-2 pb-8 border-b border-wh-border">
@@ -28,6 +30,7 @@ export default function FavoritesPage() {
         </p>
       </div>
 
+      <div className="pt-4"><StayComparison comparison={comparison}/></div>
       {savedStays.length === 0 ? (
         <div className="py-16 text-center max-w-md mx-auto space-y-4">
           <div className="w-12 h-12 rounded-full bg-wh-cream mx-auto flex items-center justify-center text-wh-navy">
@@ -44,7 +47,7 @@ export default function FavoritesPage() {
       ) : (
         <div className="pt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
           {savedStays.map((prop) => (
-            <PropertyCard key={prop.id} property={prop} />
+            <PropertyCard key={prop.id} property={prop} comparison={comparison.control(prop.id)} />
           ))}
         </div>
       )}

@@ -62,3 +62,6 @@ Netlify production readiness independently passed: public HTTP 200, unauthentica
 
 ### Unified operations, administration and host upgrade
 Adds database notification/support/review moderation, administrator-only account and host marketplace suspension, verified status and allowlisted marketplace rules, atomic owner calendar date ranges, native-currency month reports and CSV export without guest contact information. Listing review remains mandatory and payments remain inactive. Suspended accounts retain access to support and read access to existing database records; suspension is not an Auth ban. Restoring hosting does not automatically republish listings. Browser and regression CI must pass before merging. Host reports use current non-archived portfolio and loaded reservations, not reconstructed historic inventory or collected revenue. No new dependencies or paid services.
+
+### Traveler comparison
+Search and favorites now support selecting up to three published stays, comparing original-currency prices, date-specific estimates, capacity, reviews, cancellation and amenities. Selection is page-local and only uses current visible published inventory. Comparison is not a booking guarantee. EN/FR/AR controls included. Loading and connected catalog error states distinguish initial loading from genuinely empty results. No homepage redesign or new dependencies.

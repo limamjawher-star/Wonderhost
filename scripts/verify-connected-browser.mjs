@@ -138,12 +138,13 @@ try{
  await go(m,'/admin');
  const adminNav=m.getByRole('navigation',{name:'Admin sections'});
  await adminNav.getByRole('button',{name:'Currencies & settings',exact:true}).click();
- await m.getByLabel('Allow instant booking requests').uncheck();
+ await m.getByLabel('Allow instant booking requests').click();
  await m.getByText('Marketplace settings saved',{exact:true}).first().waitFor();
  assert.equal(check(await admin.rpc('read_marketplace_settings',{})).allow_instant_booking,false);
+ assert.equal(await m.getByLabel('Allow instant booking requests').isChecked(),false);
  await m.getByPlaceholder('Optional top-of-site notice banner (leave empty to hide)...').fill('Verification marketplace notice');
  await m.getByRole('button',{name:'Save banner',exact:true}).click();
- await m.getByText('Marketplace settings saved',{exact:true}).first().waitFor();
+ for(let i=0;i<40;i++){if(check(await admin.rpc('read_marketplace_settings',{})).maintenance_banner==='Verification marketplace notice')break;if(i===39)throw Error('Banner did not persist');await new Promise(r=>setTimeout(r,100));}
  await go(m,'/admin');
  await m.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:'Currencies & settings',exact:true}).click();
  assert.equal(await m.getByPlaceholder('Optional top-of-site notice banner (leave empty to hide)...').inputValue(),'Verification marketplace notice');
