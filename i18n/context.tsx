@@ -592,7 +592,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const [profileRes, rolesRes, hostRes, prefsRes, favsRes, searchRes, resList] = await Promise.all([
         supabase.from('profiles').select('full_name,phone,bio,avatar_url').eq('id',userId).maybeSingle(),
         supabase.from('user_roles').select('role').eq('user_id',userId),
-        supabase.from('host_profiles').select('id').eq('user_id',userId).maybeSingle(),
+        supabase.from('host_profiles').select('id,slug,display_name,city,country,bio,languages,response_rate_pct,response_time_hours,avatar_url,is_verified,created_at').eq('user_id',userId).maybeSingle(),
         supabase.from('user_preferences').select('preferred_locale,preferred_currency').eq('user_id',userId).maybeSingle(),
         supabase.from('favorites').select('property_id').eq('user_id',userId),
         supabase.from('saved_searches').select('id,label,query_string,destination,category_slug,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(20),
@@ -605,6 +605,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setConnectedError('Unable to verify your connected account and permissions.');
         setHydrated(true);
         return;
+      }
+      const ownHost=hostRes.data;
+      if(ownHost){
+        const mapped={id:ownHost.id,userId,slug:ownHost.slug,name:ownHost.display_name,city:ownHost.city,country:ownHost.country,bio:ownHost.bio,languages:ownHost.languages,joinedYear:Number(ownHost.created_at.slice(0,4)),responseRate:ownHost.response_rate_pct,responseTimeHours:ownHost.response_time_hours,avatarUrl:ownHost.avatar_url ?? '',verifiedDemo:false,planId:'free' as const,status:'active' as const};
+        setHosts([mapped,...visibleHosts.filter(h=>h.id!==ownHost.id)]);
       }
       const prefLocale=(prefsRes.data?.preferred_locale as Locale | undefined) ?? 'en';
       const prefCurrency=(prefsRes.data?.preferred_currency as CurrencyCode | undefined) ?? 'USD';

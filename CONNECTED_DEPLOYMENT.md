@@ -7,3 +7,6 @@ The connected CI job builds and runs the standalone server against a disposable 
 No production deployment, paid hosting or payments were activated. Vercel Hobby is restricted to personal/noncommercial use; a compatible commercial hosting plan or another permitted hosting provider must be selected before launch. Do not activate public indexing or a live marketplace merely because the SQL tests pass. Hosted Auth email delivery, recovery callbacks, actual hosted Storage, independent hosted browser testing, deployment observability and backup/recovery require verification.
 
 Hosted migration records are in supabase/hosted; the original eight bootstrap migrations were applied as one historical migration. Replay the original bootstrap plus the initial staging hold and subsequent ordered hosted files in a clean disposable environment only. Do not run db push against the existing hosted project until migration history is explicitly reconciled.
+
+## Netlify deployment
+The user reports a Netlify deployment. Its URL and deployed commit remain unverified. Link the Wonderhost Git repository to main, use the Next.js adapter and `bun run build`, and set the documented NEXT_PUBLIC variables before building. Verify `/api/health` returns connected mode, configured Supabase, and inactive payments. Keep indexing disabled during certification.

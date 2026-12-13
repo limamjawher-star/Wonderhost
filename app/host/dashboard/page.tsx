@@ -60,6 +60,8 @@ type SectionId =
 export default function HostDashboardPage() {
   const {
     appMode,
+    hydrated,
+    connectedError,
     t,
     user,
     hosts,
@@ -295,6 +297,8 @@ export default function HostDashboardPage() {
     });
   }
 
+  if (!hydrated) return <div className="max-w-3xl mx-auto px-4 sm:px-6 py-14 min-h-[70vh] text-sm text-wh-muted" role="status">Loading your workspace…</div>;
+
   if (!activeHost) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-14 min-h-[70vh] space-y-4">
@@ -306,7 +310,7 @@ export default function HostDashboardPage() {
             {t('hostDashTitle')}
           </h1>
           <p className="text-sm text-wh-muted leading-relaxed">
-            {user
+            {connectedError && appMode==='connected' ? connectedError : user
               ? 'Your account does not yet have an active host profile.'
               : 'Sign in with a host account to access your workspace.'}
           </p>

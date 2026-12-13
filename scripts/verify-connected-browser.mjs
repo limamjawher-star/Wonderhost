@@ -77,6 +77,7 @@ try{
  const res=check(await guest.from('reservations').select('id,status').eq('property_id',pid)).find(r=>r.status==='pending');assert.ok(res);
  assert.equal(check(await other.from('reservations').select('id').eq('id',res.id)).length,0);
  await go(h,'/host/dashboard');
+ console.log('Host workspace URL:',new URL(h.url()).pathname);
  await h.getByRole('navigation',{name:'Host dashboard sections'}).getByRole('button',{name:/^Reservations/}).click();
  const booking=h.locator('div.border.rounded-2xl').filter({hasText:'Connected browser booking'}).filter({has:h.getByRole('button',{name:'Accept',exact:true})}).last();
  await booking.getByRole('button',{name:'Accept',exact:true}).click();
