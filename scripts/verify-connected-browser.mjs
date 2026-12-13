@@ -120,6 +120,44 @@ try{
  const accept=await Promise.all([host.rpc('transition_reservation_status',{p_reservation_id:ra.data.id,p_next_status:'accepted'}),host.rpc('transition_reservation_status',{p_reservation_id:rb.data.id,p_next_status:'accepted'})]);
  assert.equal(accept.filter(x=>!x.error).length,1,'Exactly one overlapping request may be accepted');
  console.log('PASS: concurrent independent reservation acceptance protected');
+ await go(h,'/host/dashboard');
+ const hostNav=h.getByRole('navigation',{name:'Host dashboard sections'});
+ await hostNav.getByRole('button',{name:'Availability calendar',exact:true}).click();
+ await h.getByLabel('Range start').fill(date(130));await h.getByLabel('Range end').fill(date(133));
+ await h.getByRole('button',{name:'Block range',exact:true}).click();
+ await h.getByText('3 nights updated',{exact:true}).first().waitFor();
+ assert.equal(check(await host.from('property_availability').select('stay_date').eq('property_id',pid).gte('stay_date',date(130)).lt('stay_date',date(133)).eq('is_available',false)).length,3);
+ await h.getByRole('button',{name:'Unblock range',exact:true}).click();
+ await h.getByText('3 nights updated',{exact:true}).first().waitFor();
+ for(let attempt=0;attempt<30;attempt++){const remaining=check(await host.from('property_availability').select('stay_date').eq('property_id',pid).gte('stay_date',date(130)).lt('stay_date',date(133)).eq('is_available',false));if(!remaining.length)break;if(attempt===29)throw Error('Range did not unblock');await new Promise(resolve=>setTimeout(resolve,100));}
+ await hostNav.getByRole('button',{name:'Analytics',exact:true}).click();
+ await h.getByLabel('Report month').fill(date(90).slice(0,7));
+ const [download]=await Promise.all([h.waitForEvent('download'),h.getByRole('button',{name:'Export monthly reservations CSV',exact:true}).click()]);
+ assert.ok(download.suggestedFilename().endsWith('.csv'));
+ console.log('PASS: host calendar ranges, monthly analytics and downloadable reservation CSV');
+ await go(m,'/admin');
+ const adminNav=m.getByRole('navigation',{name:'Admin sections'});
+ await adminNav.getByRole('button',{name:'Currencies & settings',exact:true}).click();
+ await m.getByLabel('Allow instant booking requests').uncheck();
+ await m.getByText('Marketplace settings saved',{exact:true}).first().waitFor();
+ assert.equal(check(await admin.rpc('read_marketplace_settings',{})).allow_instant_booking,false);
+ await m.getByPlaceholder('Optional top-of-site notice banner (leave empty to hide)...').fill('Verification marketplace notice');
+ await m.getByRole('button',{name:'Save banner',exact:true}).click();
+ await m.getByText('Marketplace settings saved',{exact:true}).first().waitFor();
+ await go(m,'/admin');
+ await m.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:'Currencies & settings',exact:true}).click();
+ assert.equal(await m.getByPlaceholder('Optional top-of-site notice banner (leave empty to hide)...').inputValue(),'Verification marketplace notice');
+ await m.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:/^Users & hosts/}).click();
+ const accountRow=m.getByRole('row').filter({hasText:accounts.other.email});
+ await accountRow.getByRole('button',{name:'Suspend',exact:true}).click();
+ await accountRow.getByRole('button',{name:'Activate',exact:true}).waitFor();
+ assert.ok((await other.from('favorites').insert({user_id:accounts.other.id,property_id:pid})).error);
+ await accountRow.getByRole('button',{name:'Activate',exact:true}).click();
+ await accountRow.getByRole('button',{name:'Suspend',exact:true}).waitFor();
+ const hostRowUI=m.getByRole('row').filter({has:m.getByRole('link',{name:accounts.host.name,exact:true})});
+ await hostRowUI.getByRole('button',{name:'Standard',exact:true}).click();
+ await hostRowUI.getByRole('button',{name:'Verified',exact:true}).waitFor();
+ console.log('PASS: persistent marketplace settings, admin account suspension/restoration and host verification UI');
 }catch(error){
  for(const [role,p] of Object.entries(pages)){
   const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');
