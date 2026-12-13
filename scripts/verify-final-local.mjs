@@ -81,7 +81,7 @@ try {
  await dialog.getByPlaceholder('Tunis, Tunisia').fill('Tunis, Tunisia');
  await dialog.getByPlaceholder('Share what stood out about this property...').fill(review);
  await dialog.getByRole('button',{name:'Publish review',exact:true}).click();
- await completed.getByText('Review submitted',{exact:true}).waitFor();
+ await page.locator('div.border.rounded-2xl').filter({has:page.getByRole('link',{name:'Oak Ridge A-Frame',exact:true})}).getByText('Review submitted',{exact:true}).first().waitFor();
  await go('/stays/oak-ridge-a-frame-ain-draham');
  await page.getByText(review,{exact:true}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Publish review',exact:true}).count(),0);
