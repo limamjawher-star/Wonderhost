@@ -1918,7 +1918,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateUserProfile,
     updateUserStatusOrRole,
     activateHostProfile,
-    hosts: appMode === 'demo' ? hosts : [],
+    hosts,
     updateHostProfile,
     properties,
     publishedProperties,

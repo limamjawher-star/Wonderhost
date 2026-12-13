@@ -366,7 +366,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
               </div>
             </div>
 
-            {user && appMode === 'demo' && !isHostAlready && (
+            {user && !isHostAlready && (
               <div className="rounded-2xl border border-wh-border bg-wh-cream p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-wh-coral">

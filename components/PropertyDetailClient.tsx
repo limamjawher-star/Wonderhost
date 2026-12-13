@@ -344,7 +344,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
         };
         addDemoReservation(persisted);
         setConfirmedReservation(persisted);
-        pushToast(t('bookingConfirmedTitle'), 'success');
+        pushToast(t(appMode === 'connected' ? 'connectedBookingTitle' : 'bookingConfirmedTitle'), 'success');
       } catch {
         setFormError('Network error submitting reservation request.');
       } finally { setBookingBusy(false); }
@@ -381,7 +381,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
 
     if (!addDemoReservation(newRes)) { setFormError('Unable to save reservation. Refresh availability or check your account.'); return; }
     setConfirmedReservation(newRes);
-    pushToast(t('bookingConfirmedTitle'), 'success');
+    pushToast(t(appMode === 'connected' ? 'connectedBookingTitle' : 'bookingConfirmedTitle'), 'success');
   };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
@@ -451,10 +451,10 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
         <div className="rounded-xl border border-wh-success/40 bg-wh-cream p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-wh-success">
             <Check className="w-4 h-4 shrink-0" />
-            <span>{t('bookingConfirmedTitle')}</span>
+            <span>{t(appMode === 'connected' ? 'connectedBookingTitle' : 'bookingConfirmedTitle')}</span>
           </div>
           <p className="text-xs text-wh-muted leading-relaxed">
-            {t('bookingConfirmedBody')}
+            {t(appMode === 'connected' ? 'connectedBookingBody' : 'bookingConfirmedBody')}
           </p>
           <div className="text-xs text-wh-navy space-y-1 pt-1 border-t border-wh-border tabular-nums">
             <div>
@@ -1037,7 +1037,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
               <p className="text-sm text-wh-muted">
                 {property.city}, {property.region}, {property.country} · Timezone: {property.timezone}
               </p>
-              <DynamicPropertyMap properties={[property]} heightClass="h-[320px]" />
+              {property.mapLocationKnown === false ? <p className="text-sm text-wh-muted">{t('locationPending')}</p> : <DynamicPropertyMap properties={[property]} heightClass="h-[320px]" />}
             </section>
 
             {/* Reviews + Eligible Completed Stay Review Form */}
