@@ -95,7 +95,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
   const userReservations = useMemo(() => {
     if (!user) return [];
     return reservations.filter((r) => matchesGuest(r, user));
-  }, [appMode, reservations, user]);
+  }, [reservations, user]);
 
   const userThreads = useMemo(() => {
     if (!user) return [];

@@ -307,7 +307,7 @@ interface AppContextValue {
     patch: PropertyOverride,
     auditMeta?: { actor: string; action: string; details: string },
     actorIsAdmin?: boolean
-  ) => void;
+  ) => Promise<boolean>;
   reservations: Reservation[];
   addDemoReservation: (res: Reservation) => boolean;
   transitionReservation: (
@@ -580,7 +580,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         avatarUrl:h.avatar_url ?? '',verifiedDemo:false,planId:'free' as const,status:'active' as const,
       }));
       setHosts(hostCatalog.error?[]:visibleHosts);
-      const [calendar,reviewRows]=await Promise.all([repo.readCalendar(propsRes.ok?propsRes.data:[]),repo.listReviews(account?.id,account?.email?.split('@')[0])]);
+      const [calendar,reviewRows]=await Promise.all([repo.readCalendar(propsRes.ok?propsRes.data:[]),repo.listReviews()]);
       if (!active || generation!==expectedGeneration)return;
       setBlockedDates(calendar.ok?calendar.data:[]);
       setReviews(reviewRows.ok?reviewRows.data:[]);
@@ -1340,7 +1340,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updatePropertyOverride = useCallback(
-    (
+    async (
       propertyId: string,
       patch: PropertyOverride,
       auditMeta?: { actor: string; action: string; details: string },
@@ -1348,40 +1348,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ) => {
       if (appMode === 'connected') {
         const supabase=getSupabaseBrowserClient();
-        if(!supabase || !user || connectedSession.current!==user.id)return;
+        if(!supabase || !user || connectedSession.current!==user.id)return false;
         const owner=user.id;
         const target=properties.find(p=>p.id===propertyId);
-        if(!target)return;
+        if(!target)return false;
         if(actorIsAdmin){
-          if(!isActiveAdmin(user))return;
+          if(!isActiveAdmin(user))return false;
           const nextStatus=(patch.status ?? target.status) as DbPropertyStatus;
-          void new SupabaseMarketplaceRepository(supabase).moderateListing({propertyId,nextStatus,reason:patch.rejectionReason ?? patch.moderationNote,selected:patch.selected}).then(async result=>{
-            if(connectedSession.current!==owner)return;
-            if(!result.ok){pushToast(result.error,'error');return;}
-            await refreshConnected.current();pushToast('Listing moderation saved','success');
-          }).catch(()=>pushToast('Unable to refresh listing status.','error'));
-          return;
+          const result=await new SupabaseMarketplaceRepository(supabase).moderateListing({propertyId,nextStatus,reason:patch.rejectionReason ?? patch.moderationNote ?? auditMeta?.details,selected:patch.selected});
+          if(connectedSession.current!==owner)return false;
+          if(!result.ok){pushToast(result.error,'error');return false;}
+          await refreshConnected.current().catch(()=>{});pushToast('Listing moderation saved','success');return true;
         }
-        if(!ownsHost(user,target.hostId))return;
-        if(patch.seasonalRates && !validateSeasonalRates(patch.seasonalRates)){pushToast('Enter valid seasonal rates.','error');return;}
+        if(!ownsHost(user,target.hostId))return false;
+        if(patch.seasonalRates && !validateSeasonalRates(patch.seasonalRates)){pushToast('Enter valid seasonal rates.','error');return false;}
+        if(patch.images || patch.amenities || patch.cancellationPolicy || patch.wifiMbps!==undefined){
+          const merged={...target,...patch,specialOffer:patch.specialOffer===null?undefined:patch.specialOffer ?? target.specialOffer,status:'pending_review' as const};
+          const error=listingSubmissionError(merged);
+          if(error){pushToast(error,'error');return false;}
+          const result=await new SupabaseMarketplaceRepository(supabase).saveListing(merged,owner,[],target);
+          if(connectedSession.current!==owner)return false;
+          if(!result.ok){pushToast(result.error,'error');return false;}
+          await refreshConnected.current().catch(()=>{});pushToast('Listing submitted for re-review','success');return true;
+        }
         const payload=JSON.parse(JSON.stringify(patch)) as Json;
-        void supabase.rpc('edit_listing',{p_id:propertyId,p_patch:payload}).then(async ({error})=>{
-          if(connectedSession.current!==owner)return;
-          if(error){pushToast(error.message,'error');return;}
-          await refreshConnected.current();pushToast('Listing updated','success');
-        }).catch(()=>pushToast('Unable to update listing.','error'));
-        return;
+        const {error}=await supabase.rpc('edit_listing',{p_id:propertyId,p_patch:payload});
+        if(connectedSession.current!==owner)return false;
+        if(error){pushToast(error.message,'error');return false;}
+        await refreshConnected.current().catch(()=>{});pushToast('Listing updated','success');return true;
       }
       const target = properties.find((p) => p.id === propertyId);
-      if (!target || (actorIsAdmin ? !isActiveAdmin(user) : !ownsHost(user, target.hostId))) return;
-      if (!actorIsAdmin && patch.selected !== undefined) return;
-      if (!actorIsAdmin && patch.status && !(patch.status === 'paused' && target.status === 'published') && !(patch.status === 'pending_review' && ['draft', 'paused', 'changes_requested', 'rejected'].includes(target.status)) && patch.status !== 'archived') return;
+      if (!target || (actorIsAdmin ? !isActiveAdmin(user) : !ownsHost(user, target.hostId))) return false;
+      if (!actorIsAdmin && patch.selected !== undefined) return false;
+      if (!actorIsAdmin && patch.status && !(patch.status === 'paused' && target.status === 'published') && !(patch.status === 'pending_review' && ['draft', 'paused', 'changes_requested', 'rejected'].includes(target.status)) && patch.status !== 'archived') return false;
       if ((patch.baseNightlyMinor !== undefined && (!Number.isSafeInteger(patch.baseNightlyMinor) || patch.baseNightlyMinor < 1)) || (patch.cleaningFeeMinor !== undefined && (!Number.isSafeInteger(patch.cleaningFeeMinor) || patch.cleaningFeeMinor < 0)) || (patch.seasonalRates && !validateSeasonalRates(patch.seasonalRates))) {
         pushToast('Enter valid, non-overlapping prices and dates.', 'error');
-        return;
+        return false;
       }
 
-      if (patch.status === 'pending_review' && !actorIsAdmin && target.status === 'draft') { const error = listingSubmissionError(target); if (error) { pushToast(error, 'error'); return; } }
+      if (patch.status === 'pending_review' && !actorIsAdmin && target.status === 'draft') { const error = listingSubmissionError(target); if (error) { pushToast(error, 'error'); return false; } }
       let resolvedPatch: PropertyOverride = { ...patch };
       let triggeredReReview = false;
 
@@ -1454,6 +1459,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           type: 'listing',
         });
       }
+      return true;
     },
     [addAuditEntry, appMode, platformSettings.requireListingApproval, properties, pushNotification, pushToast, user]
   );
@@ -1582,7 +1588,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const supabase=getSupabaseBrowserClient();const target=properties.find(p=>p.id===propertyId);
         if(!supabase || !user || !target || !ownsHost(user,target.hostId) || connectedSession.current!==user.id)return;
         const owner=user.id;const available=blockedDates.some(b=>b.propertyId===propertyId && b.date===date);
-        void supabase.rpc('set_inventory_day',{p_id:propertyId,p_date:date,p_available:available}).then(async ({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}await refreshConnected.current();}).catch(()=>pushToast('Unable to update calendar.','error'));
+        void Promise.resolve(supabase.rpc('set_inventory_day',{p_id:propertyId,p_date:date,p_available:available})).then(async ({error})=>{if(connectedSession.current!==owner)return;if(error){pushToast(error.message,'error');return;}await refreshConnected.current();}).catch(()=>pushToast('Unable to update calendar.','error'));
         return;
       }
       const target = properties.find((p) => p.id === propertyId);

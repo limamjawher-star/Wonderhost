@@ -1745,12 +1745,12 @@ export default function HostDashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if (!editTitle.trim() || editImages.length === 0) {
                     pushToast('Title and at least one photo are required.', 'error');
                     return;
                   }
-                  updatePropertyOverride(
+                  const updated=await updatePropertyOverride(
                     editingProp.id,
                     {
                       title: editTitle.trim(),
@@ -1777,8 +1777,7 @@ export default function HostDashboardPage() {
                     },
                     false
                   );
-                  setEditingPropId(null);
-                  pushToast('Listing updated.', 'success');
+                  if(updated){setEditingPropId(null);if(appMode==='demo')pushToast('Listing updated.', 'success');}
                 }}
                 className="px-5 py-2 rounded-full bg-wh-navy text-wh-white text-xs font-semibold cursor-pointer"
               >

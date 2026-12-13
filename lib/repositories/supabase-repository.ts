@@ -130,6 +130,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         rating: Number(row.rating_avg ?? 0),
         reviewCount: row.review_count ?? 0,
         images: imageMap.get(row.id) ?? [],
+        photoPaths:imageRows.filter(i=>i.property_id===row.id && signed.data?.some(s=>s.path===i.storage_path && s.signedUrl)).map(i=>i.storage_path),
         description: row.description,
         highlights: row.highlights ?? [],
         amenities: (amenityRes.data ?? []).filter(a=>a.property_id===row.id).map(a=>a.amenity_slug as AmenityKey),
@@ -235,10 +236,13 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
     return {ok:true,data:Array.from(new Map(rows.map(r=>[r.property_id+':'+r.stay_date,{id:r.property_id+':'+r.stay_date,propertyId:r.property_id,date:r.stay_date,reason:'Unavailable'}])).values())};
   }
 
-  async saveListing(property:Property,owner:string,initialBlocks:string[]):Promise<RepositoryResult<string>>{
+  async saveListing(property:Property,owner:string,initialBlocks:string[],existing?:Property):Promise<RepositoryResult<string>>{
     const uploaded:string[]=[];
+    const photoPaths:string[]=[];
     try{
       for(const image of property.images){
+        const existingPath=existing?.photoPaths?.[existing.images.indexOf(image)];
+        if(existingPath){photoPaths.push(existingPath);continue;}
         if(!/^data:image\/(jpeg|png|webp);base64,/.test(image))throw Error('Upload your own JPEG, PNG or WebP photos.');
         const blob=await (await fetch(image)).blob();
         if(blob.size>5*1024*1024)throw Error('Photo exceeds 5 MB.');
@@ -246,9 +250,9 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         const path=owner+'/'+property.id+'/'+crypto.randomUUID()+'.'+ext;
         const result=await this.client.storage.from('property-photos-private').upload(path,blob,{contentType:blob.type,upsert:false});
         if(result.error)throw result.error;
-        uploaded.push(path);
+        uploaded.push(path);photoPaths.push(path);
       }
-      const payload=JSON.parse(JSON.stringify({...property,images:undefined,photoPaths:uploaded,initialBlocks})) as Json;
+      const payload=JSON.parse(JSON.stringify({...property,images:undefined,photoPaths,initialBlocks})) as Json;
       const {data,error}=await this.client.rpc('save_listing',{p_payload:payload,p_submit:property.status!=='draft'});
       if(error || !data)throw error ?? Error('Listing transaction failed.');
       return {ok:true,data};
@@ -259,10 +263,10 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
     }
   }
 
-  async listReviews(owner?:string,ownerName?:string):Promise<RepositoryResult<Review[]>>{
-    const {data,error}=await this.client.from('reviews').select('*').eq('is_hidden',false).eq('is_demo',false).order('created_at',{ascending:false}).limit(500);
+  async listReviews():Promise<RepositoryResult<Review[]>>{
+    const {data,error}=await this.client.rpc('read_reviews',{});
     if(error)return {ok:false,code:error.code,error:error.message};
-    return {ok:true,data:(data ?? []).map(r=>({id:r.id,propertyId:r.property_id,reservationId:r.reservation_id ?? undefined,userId:r.author_user_id,authorName:r.author_user_id===owner?ownerName || 'Verified traveler':'Verified traveler',authorLocation:r.author_location,rating:r.rating,date:r.created_at.slice(0,10),comment:r.comment}))};
+    return {ok:true,data:(data ?? []).map(r=>({id:r.id,propertyId:r.property_id,reservationId:r.reservation_id ?? undefined,userId:r.author_user_id ?? undefined,authorName:r.author_name,authorLocation:r.author_location,rating:r.rating,date:r.created_at.slice(0,10),comment:r.comment}))};
   }
 
   async listThreads(properties:Property[],hosts:{id:string;name:string}[],owner:string,ownerName:string):Promise<RepositoryResult<MessageThread[]>>{

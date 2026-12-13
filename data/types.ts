@@ -114,6 +114,7 @@ export interface Property {
   rating: number;
   reviewCount: number;
   images: string[];
+  photoPaths?: string[];
   description: string;
   highlights: string[];
   amenities: AmenityKey[];

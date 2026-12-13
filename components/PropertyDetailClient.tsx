@@ -130,6 +130,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   const [guestNameInput, setGuestNameInput] = useState<string | null>(null);
   const [messageToHost, setMessageToHost] = useState('');
   const [formError, setFormError] = useState('');
+  const [bookingBusy,setBookingBusy]=useState(false);
+  const bookingAttempt=useRef<{fingerprint:string;key:string}|null>(null);
   const [confirmedReservation, setConfirmedReservation] = useState<Reservation | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [contactHostOpen, setContactHostOpen] = useState(false);
@@ -304,11 +306,15 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
     }
 
     if (appMode === 'connected') {
+      if (bookingBusy) return;
       if (!user) {
         setFormError('Please sign in before submitting a reservation request.');
         return;
       }
 
+      const fingerprint=JSON.stringify([user.id,property.id,checkIn,checkOut,adults,children,infants]);
+      if(bookingAttempt.current?.fingerprint!==fingerprint)bookingAttempt.current={fingerprint,key:crypto.randomUUID()};
+      setBookingBusy(true);
       try {
         const res = await fetch('/api/reservations', {
           method: 'POST',
@@ -323,10 +329,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
             guestName: parsed.data.guestName,
             guestEmail: parsed.data.guestEmail,
             messageToHost: parsed.data.messageToHost,
-            idempotencyKey:
-              typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-                ? crypto.randomUUID()
-                : `${property.id}-${checkIn}-${checkOut}-${Date.now()}`,
+            idempotencyKey: bookingAttempt.current.key,
           }),
         });
         const payload = (await res.json()) as { reservation?: Reservation; error?: string };
@@ -344,7 +347,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
         pushToast(t('bookingConfirmedTitle'), 'success');
       } catch {
         setFormError('Network error submitting reservation request.');
-      }
+      } finally { setBookingBusy(false); }
       return;
     }
 
@@ -648,6 +651,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
 
           <button
             type="submit"
+            disabled={bookingBusy}
             className="w-full py-3 rounded-full bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-sm font-semibold transition-colors cursor-pointer"
           >
             {t('requestToBook')}
