@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-cormorant: 'Cormorant Garamond Variable';
+  --font-manrope: 'Manrope Variable';
   --wh-navy: #172B4D;
   --wh-coral: #FF595E;
   --wh-coral-hover: #E94B50;
