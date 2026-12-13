@@ -60,6 +60,8 @@ type SectionId =
 export default function HostDashboardPage() {
   const {
     appMode,
+    hydrated,
+    connectedError,
     t,
     user,
     hosts,
@@ -295,6 +297,8 @@ export default function HostDashboardPage() {
     });
   }
 
+  if (!hydrated) return <div className="max-w-3xl mx-auto px-4 sm:px-6 py-14 min-h-[70vh] text-sm text-wh-muted" role="status">Loading your workspace…</div>;
+
   if (!activeHost) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-14 min-h-[70vh] space-y-4">
@@ -306,7 +310,7 @@ export default function HostDashboardPage() {
             {t('hostDashTitle')}
           </h1>
           <p className="text-sm text-wh-muted leading-relaxed">
-            {user
+            {connectedError && appMode==='connected' ? connectedError : user
               ? 'Your account does not yet have an active host profile.'
               : 'Sign in with a host account to access your workspace.'}
           </p>
@@ -317,7 +321,7 @@ export default function HostDashboardPage() {
             >
               {user ? 'Return to account' : t('navSignIn')}
             </Link>
-            {user && appMode === 'demo' && !user.hostId && <button type="button" onClick={() => activateHostProfile({ city: 'Lisbon', country: 'Portugal', bio: '' })} className="px-5 py-2.5 rounded-full border border-wh-border text-wh-navy text-xs font-semibold">{t('activateHostProfile')}</button>}
+            {user && !user.hostId && <button type="button" onClick={() => void activateHostProfile({ city: appMode === 'demo' ? 'Lisbon' : '', country: appMode === 'demo' ? 'Portugal' : '', bio: '' })} className="px-5 py-2.5 rounded-full border border-wh-border text-wh-navy text-xs font-semibold">{t('activateHostProfile')}</button>}
           </div>
         </div>
       </div>
@@ -1194,10 +1198,10 @@ export default function HostDashboardPage() {
                           ))}
                         </div>
                         <form
-                          onSubmit={(e) => {
+                          onSubmit={async (e) => {
                             e.preventDefault();
                             if (!draftReply.trim()) return;
-                            if (!sendMessage({
+                            if (!(await sendMessage({
                               propertyId: th.propertyId,
                               propertyTitle: th.propertyTitle,
                               hostId: th.hostId,
@@ -1207,7 +1211,7 @@ export default function HostDashboardPage() {
                               guestId: th.guestId,
                               guestEmail: th.guestEmail,
                               guestName: th.guestName,
-                            })) return;
+                            }))) return;
                             setReplyDrafts((prev) => ({ ...prev, [th.id]: '' }));
                           }}
                           className="flex gap-2"
@@ -1745,12 +1749,12 @@ export default function HostDashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if (!editTitle.trim() || editImages.length === 0) {
                     pushToast('Title and at least one photo are required.', 'error');
                     return;
                   }
-                  updatePropertyOverride(
+                  const updated=await updatePropertyOverride(
                     editingProp.id,
                     {
                       title: editTitle.trim(),
@@ -1777,8 +1781,7 @@ export default function HostDashboardPage() {
                     },
                     false
                   );
-                  setEditingPropId(null);
-                  pushToast('Listing updated.', 'success');
+                  if(updated){setEditingPropId(null);if(appMode==='demo')pushToast('Listing updated.', 'success');}
                 }}
                 className="px-5 py-2 rounded-full bg-wh-navy text-wh-white text-xs font-semibold cursor-pointer"
               >

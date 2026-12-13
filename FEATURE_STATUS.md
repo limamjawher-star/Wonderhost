@@ -46,3 +46,13 @@ The unused Gemini SDK and Firebase CLI dependencies were removed; the lock graph
 Discovery hardening: sanitized query enums and counts, accent-insensitive destination matching, direct interval availability checks, invalid date rejection, and text-only Leaflet popup content. The discovery browser suite checks filters, map, localization, currency persistence and mobile overflow, and records a local navigation/resource timing snapshot (not field Core Web Vitals).
 
 Final local certification increment: shared draft validation, timezone and photo checks, unique listing IDs, unknown map locations excluded, validated message success handling and sequential same-origin tab refresh. Backend handover documents commercial blockers. No hosted service activated; simultaneous cross-tab writes remain unsupported.
+
+### Hosted connected account foundation
+
+Hosted migrations harden RLS, conversations, reviews, inventory and indexes. Connected session hydration now fails closed, clears old-account records, defers auth callbacks and scopes saved searches/favorites to authenticated database users. No production deployment or booking activation. Browser sign-in, storage uploads, complete host CRUD, connected messaging/reviews UI and real concurrency certification remain pending.
+
+Connected host profile activation and owner-scoped profile edits use the verified hosted RPC and restricted column grants. Host listing creation and booking remain gated; no production activation or hosted browser validation claimed.
+
+Connected operational integration branch: catalog/owner inventory queries, private signed photo URLs, uploads with orphan cleanup, atomic listing submission, host edits, moderation, date blocks, booking transitions, inbox and reviews use Supabase. Real authenticated browser and actual storage object testing remain release gates. Existing local UI retained; no paid service activation.
+
+A separate disposable connected CI stack and four-browser verification script are added; results must be checked before declaring connected UI certification. Platform-neutral Docker standalone deployment configuration added; no live deployment or commercial launch.

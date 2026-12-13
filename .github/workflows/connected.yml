@@ -1,0 +1,33 @@
+name: WonderHost connected verification
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'lib/**'
+      - 'app/**'
+      - 'components/**'
+      - 'i18n/**'
+      - 'types/**'
+      - 'scripts/verify-connected*'
+      - '.github/workflows/connected.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connected:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Install browser verification tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wonderhost-browser" --no-package-lock --no-save playwright@1.56.1
+          "$RUNNER_TEMP/wonderhost-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Disposable connected stack and real browser sessions
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/wonderhost-browser/node_modules/playwright
+        run: bash scripts/verify-connected-ci.sh

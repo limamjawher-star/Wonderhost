@@ -7,7 +7,7 @@ import { PropertyCard } from '@/components/PropertyCard';
 import { useApp } from '@/i18n/context';
 
 export default function FavoritesPage() {
-  const { t, publishedProperties, favorites } = useApp();
+  const { t, appMode, publishedProperties, favorites } = useApp();
 
   const savedStays = useMemo(
     () => publishedProperties.filter((p) => favorites.includes(p.id)),
@@ -24,7 +24,7 @@ export default function FavoritesPage() {
           {t('favoritesTitle')}
         </h1>
         <p className="text-sm text-wh-muted tabular-nums">
-          {savedStays.length} {savedStays.length === 1 ? 'stay' : 'stays'} · {t('favoritesSubtitle')}
+          {savedStays.length} {savedStays.length === 1 ? 'stay' : 'stays'} · {t(appMode === 'connected' ? 'connectedFavoritesSubtitle' : 'favoritesSubtitle')}
         </p>
       </div>
 

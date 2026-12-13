@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getAppMode } from '@/lib/env';
 import { SEED_PROPERTIES } from '@/data/properties';
 import { PropertyDetailClient } from '@/components/PropertyDetailClient';
 
@@ -8,7 +9,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const prop = SEED_PROPERTIES.find((p) => p.slug === slug && p.status === 'published');
+  const prop = getAppMode()==='connected'?undefined:SEED_PROPERTIES.find((p) => p.slug === slug && p.status === 'published');
   if (!prop) {
     return {
       title: 'Stay details',

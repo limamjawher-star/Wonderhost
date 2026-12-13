@@ -198,6 +198,10 @@ export interface Dictionary {
   totalLine: string;
   requestToBook: string;
   demoRequestTag: string;
+  connectedBookingTitle: string;
+  connectedBookingBody: string;
+  connectedFavoritesSubtitle: string;
+  locationPending: string;
   bookingConfirmedTitle: string;
   bookingConfirmedBody: string;
   viewMyTrips: string;
@@ -486,6 +490,10 @@ const en: Dictionary = {
   totalLine: 'Total',
   requestToBook: 'Request to book',
   demoRequestTag: 'Reservation request',
+  connectedBookingTitle: "Reservation received. No payment taken.",
+  connectedBookingBody: "Your reservation is recorded in your account and available to the host. Check Trips for its current status.",
+  connectedFavoritesSubtitle: "Your saved stays are linked to your account.",
+  locationPending: "Map location has not been verified.",
   bookingConfirmedTitle: 'Reservation request saved locally. No payment taken.',
   bookingConfirmedBody: 'Your reservation request is saved in this browser under Trips and sent to the host workspace.',
   viewMyTrips: 'View my trips',
@@ -770,6 +778,10 @@ const fr: Dictionary = {
   totalLine: 'Total',
   requestToBook: 'Demander à réserver',
   demoRequestTag: 'Demande de réservation',
+  connectedBookingTitle: "Réservation enregistrée. Aucun paiement effectué.",
+  connectedBookingBody: "Votre réservation est enregistrée dans votre compte et accessible à l’hôte. Consultez Voyages pour suivre son statut.",
+  connectedFavoritesSubtitle: "Vos hébergements favoris sont liés à votre compte.",
+  locationPending: "La localisation sur la carte n’a pas été vérifiée.",
   bookingConfirmedTitle: 'Demande enregistrée localement. Aucun paiement effectué.',
   bookingConfirmedBody: 'Votre demande est sauvegardée localement dans Voyages et transmise à l’espace hôte.',
   viewMyTrips: 'Voir mes voyages',
@@ -1054,6 +1066,10 @@ const ar: Dictionary = {
   totalLine: 'الإجمالي',
   requestToBook: 'طلب الحجز',
   demoRequestTag: 'طلب حجز',
+  connectedBookingTitle: "تم تسجيل الحجز. لم يتم تحصيل أي مبلغ.",
+  connectedBookingBody: "تم تسجيل الحجز في حسابك وهو متاح للمضيف. تابع حالته في رحلاتي.",
+  connectedFavoritesSubtitle: "الإقامات المحفوظة مرتبطة بحسابك.",
+  locationPending: "لم يتم التحقق من الموقع على الخريطة.",
   bookingConfirmedTitle: 'تم حفظ طلب الحجز محلياً. لم يتم تحصيل أي مبلغ.',
   bookingConfirmedBody: 'تم حفظ طلب الحجز محلياً في رحلاتي وإرساله إلى لوحة المضيف.',
   viewMyTrips: 'عرض رحلاتي',

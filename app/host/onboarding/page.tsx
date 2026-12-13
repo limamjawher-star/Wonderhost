@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -120,16 +120,19 @@ export default function HostOnboardingPage() {
   const [seasonEnd, setSeasonEnd] = useState('');
   const [seasonPriceUsd, setSeasonPriceUsd] = useState(185);
   const [submittedProp, setSubmittedProp] = useState<Property | null>(null);
+  const [saving,setSaving]=useState(false);
+  const connectedListingId=useRef<string | null>(null);
 
   const draftKey = STORAGE_KEYS.onboardingDraft + ':' + localScope(user);
   useEffect(() => {
     if (!hydrated) return;
     queueMicrotask(() => {
       const saved = readStorage<OnboardingDraft | null>(draftKey, null);
-      setDraft(saved ? { ...INITIAL_DRAFT, ...saved, seasonalRates: saved.seasonalRates ?? [] } : INITIAL_DRAFT);
+      setDraft(saved ? { ...INITIAL_DRAFT, ...saved, seasonalRates: saved.seasonalRates ?? [], photos:appMode==='connected'?saved.photos.filter(p=>p.startsWith('data:image/')):saved.photos } : appMode==='connected'?{...INITIAL_DRAFT,photos:[],highlights:[],city:'',region:'',country:''}:INITIAL_DRAFT);
+      connectedListingId.current=null;
       setSubmittedProp(null);
     });
-  }, [draftKey, hydrated]);
+  }, [draftKey, hydrated,appMode]);
 
   const updateDraft = (patch: Partial<OnboardingDraft>) => {
     setDraft((prev) => {
@@ -186,11 +189,11 @@ export default function HostOnboardingPage() {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
-    const id = 'prop-host-' + crypto.randomUUID();
+    const id = appMode==='connected'?(connectedListingId.current ?? (connectedListingId.current=crypto.randomUUID())):'prop-host-' + crypto.randomUUID();
     const nearby = publishedProperties.find(p => p.city.toLowerCase() === draft.city.trim().toLowerCase() && p.country.toLowerCase() === draft.country.trim().toLowerCase());
     const targetStatus: Property['status'] =
       statusOverride ??
-      (platformSettings.requireListingApproval ? 'pending_review' : 'published');
+      (appMode==='connected' || platformSettings.requireListingApproval ? 'pending_review' : 'published');
 
     return {
       id,
@@ -233,31 +236,37 @@ export default function HostOnboardingPage() {
       selected: false,
       status: targetStatus,
       createdAt: new Date().toISOString(),
-      isDemo: true,
+      isDemo: appMode==='demo',
     };
   };
 
-  const handleSaveDraft = () => {
-    if (uploadingPhoto) return;
+  const handleSaveDraft = async () => {
+    if (uploadingPhoto || saving) return;
     if (!draft.title.trim() || draft.title.trim().length < 5) {
       setError('Enter a property title (at least 5 characters) before saving a draft.');
       return;
     }
     const newProp = buildPropertyRecord('draft');
-    if (!submitHostProperty(newProp, draft.blockedInitialDates)) { setError('Unable to save this listing. Check your host account and pricing.'); return; }
+    setSaving(true);
+    const saved=await submitHostProperty(newProp,draft.blockedInitialDates).catch(()=>false);
+    setSaving(false);
+    if (!saved) { setError('Unable to save this listing. Check your host account and pricing.'); return; }
     removeStorage(draftKey);
     setSubmittedProp(newProp);
     pushToast('Listing saved as draft in your host dashboard.', 'success');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (uploadingPhoto) return;
+    if (uploadingPhoto || saving) return;
     for (let step = 1; step <= TOTAL_STEPS; step++) {
       if (!validateCurrentStep(step)) { setDraft((prev) => ({ ...prev, step })); return; }
     }
     const newProp = buildPropertyRecord();
-    if (!submitHostProperty(newProp, draft.blockedInitialDates)) { setError('Unable to submit this listing. Check your host account and pricing.'); return; }
+    setSaving(true);
+    const saved=await submitHostProperty(newProp,draft.blockedInitialDates).catch(()=>false);
+    setSaving(false);
+    if(!saved){setError('Unable to submit this listing. Check your host account and pricing.');return;}
     removeStorage(draftKey);
     setSubmittedProp(newProp);
     pushToast(
@@ -268,7 +277,7 @@ export default function HostOnboardingPage() {
     );
   };
 
-  if (!hydrated || !user?.hostId || user.status === 'suspended' || appMode !== 'demo') {
+  if (!hydrated || !user?.hostId || user.status === 'suspended' ) {
     return <div className="max-w-2xl mx-auto px-4 py-14"><h1 className="font-serif-display text-3xl font-bold text-wh-navy">Host onboarding</h1><p className="text-sm text-wh-muted mt-4">{!hydrated ? 'Loading your workspace…' : 'Sign in with an active host profile to create a listing.'}</p><Link href={user ? '/host/dashboard' : '/auth/signin?next=%2Fhost%2Fonboarding'} className="inline-flex mt-5 px-5 py-2.5 rounded-full bg-wh-navy text-wh-white text-xs font-semibold">{user ? 'Host dashboard' : t('navSignIn')}</Link></div>;
   }
   if (submittedProp) {
@@ -525,11 +534,12 @@ export default function HostOnboardingPage() {
         {draft.step === 6 && (
           <div className="space-y-4">
             <p className="text-xs text-wh-muted">
-              Upload photos directly (stored locally in IndexedDB) or add verified image URLs. The first image serves as the cover photo.
+              {appMode==='connected'?'Upload your own photos. They remain private until your listing is approved.':'Upload photos directly or add verified image URLs.'} The first image serves as the cover photo.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="url"
+                disabled={appMode==='connected'}
                 value={photoUrlInput}
                 onChange={(e) => setPhotoUrlInput(e.target.value)}
                 placeholder="https://images.unsplash.com/..."
@@ -538,6 +548,7 @@ export default function HostOnboardingPage() {
               <button
                 type="button"
                 onClick={() => {
+                  if (appMode==='connected')return;
                   if (!isListingPhoto(photoUrlInput.trim()) || draft.photos.length >= 20) { setPhotoError('Enter a valid image URL; maximum 20 photos.'); return; }
                   updateDraft({ photos: [...draft.photos, photoUrlInput.trim()] });
                   setPhotoUrlInput('');

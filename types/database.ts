@@ -1,3 +1,5 @@
+export type Json = string | number | boolean | null | { [key:string]: Json | undefined } | Json[];
+
 export type DbAppRole = 'traveler' | 'host' | 'admin';
 
 export type DbPropertyStatus =
@@ -225,6 +227,7 @@ export interface Database {
       };
       properties: {
         Row: {
+          map_location_known: boolean;
           id: string;
           host_id: string;
           slug: string;
@@ -312,6 +315,12 @@ export interface Database {
         };
         Relationships: [];
       };
+      property_amenities: { Row:{property_id:string;amenity_slug:string};Insert:never;Update:never;Relationships:[] };
+      property_experiences: { Row:{property_id:string;experience_slug:string};Insert:never;Update:never;Relationships:[] };
+      property_rules: { Row:{id:string;property_id:string;rule_text:string};Insert:never;Update:never;Relationships:[] };
+      property_availability: { Row:{id:string;property_id:string;stay_date:string;is_available:boolean;override_nightly_minor:number|null};Insert:never;Update:never;Relationships:[] };
+      reservation_guests: { Row:{reservation_id:string;guest_name:string;guest_email:string;guest_type:string};Insert:never;Update:never;Relationships:[] };
+      conversation_participants: { Row:{conversation_id:string;user_id:string;role_in_thread:'guest'|'host';last_read_at:string|null};Insert:never;Update:never;Relationships:[] };
       property_images: {
         Row: {
           id: string;
@@ -663,6 +672,12 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      save_listing:{Args:{p_payload:Json;p_submit?:boolean};Returns:string};
+      edit_listing:{Args:{p_id:string;p_patch:Json};Returns:string};
+      set_inventory_day:{Args:{p_id:string;p_date:string;p_available:boolean};Returns:boolean};
+      public_calendar:{Args:Record<string,never>;Returns:{property_id:string;stay_date:string}[]};
+      read_reviews:{Args:Record<string,never>;Returns:{id:string;property_id:string;reservation_id:string|null;author_user_id:string|null;author_name:string;author_location:string;rating:number;comment:string;created_at:string}[]};
+      start_conversation:{Args:{p_property_id:string;p_body:string};Returns:string};
       current_user_has_role: {
         Args: { target_role: DbAppRole };
         Returns: boolean;

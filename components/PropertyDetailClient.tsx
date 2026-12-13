@@ -130,6 +130,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
   const [guestNameInput, setGuestNameInput] = useState<string | null>(null);
   const [messageToHost, setMessageToHost] = useState('');
   const [formError, setFormError] = useState('');
+  const [bookingBusy,setBookingBusy]=useState(false);
+  const bookingAttempt=useRef<{fingerprint:string;key:string}|null>(null);
   const [confirmedReservation, setConfirmedReservation] = useState<Reservation | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [contactHostOpen, setContactHostOpen] = useState(false);
@@ -304,11 +306,15 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
     }
 
     if (appMode === 'connected') {
+      if (bookingBusy) return;
       if (!user) {
         setFormError('Please sign in before submitting a reservation request.');
         return;
       }
 
+      const fingerprint=JSON.stringify([user.id,property.id,checkIn,checkOut,adults,children,infants]);
+      if(bookingAttempt.current?.fingerprint!==fingerprint)bookingAttempt.current={fingerprint,key:crypto.randomUUID()};
+      setBookingBusy(true);
       try {
         const res = await fetch('/api/reservations', {
           method: 'POST',
@@ -323,10 +329,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
             guestName: parsed.data.guestName,
             guestEmail: parsed.data.guestEmail,
             messageToHost: parsed.data.messageToHost,
-            idempotencyKey:
-              typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-                ? crypto.randomUUID()
-                : `${property.id}-${checkIn}-${checkOut}-${Date.now()}`,
+            idempotencyKey: bookingAttempt.current.key,
           }),
         });
         const payload = (await res.json()) as { reservation?: Reservation; error?: string };
@@ -341,10 +344,10 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
         };
         addDemoReservation(persisted);
         setConfirmedReservation(persisted);
-        pushToast(t('bookingConfirmedTitle'), 'success');
+        pushToast(t('connectedBookingTitle'), 'success');
       } catch {
         setFormError('Network error submitting reservation request.');
-      }
+      } finally { setBookingBusy(false); }
       return;
     }
 
@@ -381,7 +384,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
     pushToast(t('bookingConfirmedTitle'), 'success');
   };
 
-  const handleSubmitReview = (e: React.FormEvent) => {
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eligibleReviewReservation) return;
     setReviewError('');
@@ -394,7 +397,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
       setReviewError(parsed.error.issues[0]?.message ?? 'Please complete all review fields.');
       return;
     }
-    const res = addReview({
+    const res = await addReview({
       propertyId: property.id,
       reservationId: eligibleReviewReservation.id,
       rating: parsed.data.rating,
@@ -448,10 +451,10 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
         <div className="rounded-xl border border-wh-success/40 bg-wh-cream p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-wh-success">
             <Check className="w-4 h-4 shrink-0" />
-            <span>{t('bookingConfirmedTitle')}</span>
+            <span>{t(appMode === 'connected' ? 'connectedBookingTitle' : 'bookingConfirmedTitle')}</span>
           </div>
           <p className="text-xs text-wh-muted leading-relaxed">
-            {t('bookingConfirmedBody')}
+            {t(appMode === 'connected' ? 'connectedBookingBody' : 'bookingConfirmedBody')}
           </p>
           <div className="text-xs text-wh-navy space-y-1 pt-1 border-t border-wh-border tabular-nums">
             <div>
@@ -648,6 +651,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
 
           <button
             type="submit"
+            disabled={bookingBusy}
             className="w-full py-3 rounded-full bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-sm font-semibold transition-colors cursor-pointer"
           >
             {t('requestToBook')}
@@ -1033,7 +1037,7 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
               <p className="text-sm text-wh-muted">
                 {property.city}, {property.region}, {property.country} · Timezone: {property.timezone}
               </p>
-              <DynamicPropertyMap properties={[property]} heightClass="h-[320px]" />
+              {property.mapLocationKnown === false ? <p className="text-sm text-wh-muted">{t('locationPending')}</p> : <DynamicPropertyMap properties={[property]} heightClass="h-[320px]" />}
             </section>
 
             {/* Reviews + Eligible Completed Stay Review Form */}
@@ -1292,17 +1296,17 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if (!hostMsgText.trim()) return;
                   if (!user) { pushToast('Sign in to message this host.', 'error'); return; }
-                  if (!sendMessage({
+                  if (!(await sendMessage({
                     propertyId: property.id,
                     propertyTitle: property.title,
                     hostId: host.id,
                     hostName: host.name,
                     text: hostMsgText.trim(),
                     sender: 'guest',
-                  })) return;
+                  }))) return;
                   setHostMsgText('');
                   setContactHostOpen(false);
                 }}

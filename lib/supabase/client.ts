@@ -13,7 +13,7 @@ let browserClient: SupabaseClient<Database> | null = null;
  */
 export function getSupabaseBrowserClient(): SupabaseClient<Database> | null {
   const env = getEnvValidation();
-  if (!env.supabaseConfigured || !env.supabase) {
+  if (env.mode !== 'connected' || !env.supabaseConfigured || !env.supabase) {
     return null;
   }
   if (!browserClient) {

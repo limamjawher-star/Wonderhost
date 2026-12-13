@@ -6,9 +6,9 @@ import type {
   Locale,
   Property,
   PropertyCategory,
-  Reservation,
+  Reservation, BlockedDate, Review, MessageThread,
 } from '@/data/types';
-import type { Database } from '@/types/database';
+import type { Database, Json } from '@/types/database';
 import type {
   CreateReservationInput,
   MarketplaceRepository,
@@ -40,20 +40,21 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
 
   constructor(private readonly client: SupabaseClient<Database>) {}
 
-  async listPublishedProperties(): Promise<RepositoryResult<Property[]>> {
-    const { data, error } = await this.client
+  async listPublishedProperties(includeOwned = false): Promise<RepositoryResult<Property[]>> {
+    let query = this.client
       .from('properties')
       .select(
         `
         id, host_id, slug, title, category_slug, city_name, region_name, country_name,
-        timezone, lat, lng, bedrooms, beds, bathrooms, max_guests, min_stay_nights,
+        timezone, lat, lng, map_location_known, bedrooms, beds, bathrooms, max_guests, min_stay_nights,
         cancellation_policy, instant_book, wifi_mbps, workspace_details, description,
         highlights, accessibility_features, selected, status, rejection_reason,
         rating_avg, review_count, is_demo, created_at
       `
       )
-      .eq('status', 'published')
-      .order('created_at', { ascending: false });
+      .eq('is_demo',false);
+    if(!includeOwned) query=query.eq('status','published');
+    const {data,error}=await query.order('created_at',{ascending:false}).limit(200);
 
     if (error) {
       return { ok: false, code: error.code ?? 'DB_QUERY_FAILED', error: error.message };
@@ -64,13 +65,18 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       return { ok: true, data: [] };
     }
 
-    const [pricingRes, imagesRes] = await Promise.all([
+    const [pricingRes, imagesRes, amenityRes, experienceRes, ruleRes, rateRes, offerRes] = await Promise.all([
       this.client.from('property_pricing').select('*').in('property_id', propIds),
       this.client
         .from('property_images')
-        .select('property_id, public_url, storage_path, sort_order')
+        .select('property_id, bucket_id, public_url, storage_path, sort_order')
         .in('property_id', propIds)
         .order('sort_order', { ascending: true }),
+      this.client.from('property_amenities').select('*').in('property_id',propIds),
+      this.client.from('property_experiences').select('*').in('property_id',propIds),
+      this.client.from('property_rules').select('*').in('property_id',propIds),
+      this.client.from('property_availability').select('*').in('property_id',propIds).not('override_nightly_minor','is',null).gte('stay_date',new Date().toISOString().slice(0,10)).limit(1000),
+      this.client.from('property_offers').select('*').in('property_id',propIds).eq('is_active',true).gte('valid_until',new Date().toISOString().slice(0,10)),
     ]);
 
     if (pricingRes.error) {
@@ -81,12 +87,18 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       return { ok: false, code: imagesRes.error.code ?? 'IMAGES_QUERY_FAILED', error: imagesRes.error.message };
     }
 
+    const relatedError=amenityRes.error ?? experienceRes.error ?? ruleRes.error ?? rateRes.error ?? offerRes.error;
+    if(relatedError)return {ok:false,code:relatedError.code,error:relatedError.message};
     const pricingMap = new Map((pricingRes.data ?? []).map((pr) => [pr.property_id, pr]));
     const imageMap = new Map<string, string[]>();
-    for (const img of imagesRes.data ?? []) {
-      const list = imageMap.get(img.property_id) ?? [];
-      if (img.public_url) list.push(img.public_url);
-      imageMap.set(img.property_id, list);
+    const imageRows=(imagesRes.data ?? []).filter(i=>i.bucket_id==='property-photos-private');
+    const signed= imageRows.length ? await this.client.storage.from('property-photos-private').createSignedUrls(imageRows.map(i=>i.storage_path),300) : {data:[],error:null};
+    if(signed.error)return {ok:false,code:'PHOTO_READ_FAILED',error:signed.error.message};
+    for(const img of imageRows){
+      const url=signed.data?.find(i=>i.path===img.storage_path)?.signedUrl;
+      if(!url)continue;
+      const list=imageMap.get(img.property_id) ?? [];
+      list.push(url);imageMap.set(img.property_id,list);
     }
 
     if ((data ?? []).some(row => !pricingMap.has(row.id) || !Number.isSafeInteger(pricingMap.get(row.id)?.base_nightly_minor) || (pricingMap.get(row.id)?.base_nightly_minor ?? 0) <= 0)) {
@@ -106,6 +118,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         timezone: row.timezone,
         lat: Number(row.lat),
         lng: Number(row.lng),
+        mapLocationKnown: row.map_location_known,
         baseNightlyMinor: pricing?.base_nightly_minor ?? 0,
         cleaningFeeMinor: pricing?.cleaning_fee_minor ?? 0,
         currencyCode: (pricing?.currency_code ?? 'USD') as CurrencyCode,
@@ -117,19 +130,22 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         rating: Number(row.rating_avg ?? 0),
         reviewCount: row.review_count ?? 0,
         images: imageMap.get(row.id) ?? [],
+        photoPaths:imageRows.filter(i=>i.property_id===row.id && signed.data?.some(s=>s.path===i.storage_path && s.signedUrl)).map(i=>i.storage_path),
         description: row.description,
         highlights: row.highlights ?? [],
-        amenities: [] as AmenityKey[],
-        experienceTags: [] as ExperienceTag[],
+        amenities: (amenityRes.data ?? []).filter(a=>a.property_id===row.id).map(a=>a.amenity_slug as AmenityKey),
+        experienceTags: (experienceRes.data ?? []).filter(a=>a.property_id===row.id).map(a=>a.experience_slug as ExperienceTag),
         instantBook: row.instant_book,
         accessibilityFeatures: row.accessibility_features ?? [],
-        houseRules: [],
+        houseRules: (ruleRes.data ?? []).filter(a=>a.property_id===row.id).map(a=>a.rule_text),
+        seasonalRates:(rateRes.data ?? []).filter(a=>a.property_id===row.id && a.override_nightly_minor!==null).map(a=>({id:a.id,label:'Seasonal price',startDate:a.stay_date,endDate:a.stay_date,nightlyMinor:a.override_nightly_minor!})),
+        specialOffer:(()=>{const a=(offerRes.data ?? []).filter(a=>a.property_id===row.id).sort((a,b)=>b.discount_percent-a.discount_percent)[0];return a?{discountPercent:a.discount_percent,label:a.label,validUntil:a.valid_until}:undefined;})(),
         cancellationPolicy: row.cancellation_policy,
         wifiMbps: row.wifi_mbps ?? undefined,
         workspaceDetails: row.workspace_details ?? undefined,
         hostId: row.host_id,
         selected: row.selected,
-        status: row.status === 'published' ? 'published' : 'pending_review',
+        status: row.status,
         rejectionReason: row.rejection_reason ?? undefined,
         createdAt: row.created_at,
         isDemo: row.is_demo,
@@ -139,14 +155,15 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
     return { ok: true, data: mapped };
   }
 
-  async listUserReservations(userId: string): Promise<RepositoryResult<Reservation[]>> {
-    const { data, error } = await this.client
+  async listUserReservations(userId: string, allVisible=false): Promise<RepositoryResult<Reservation[]>> {
+    let query = this.client
       .from('reservations')
       .select(
         'id, property_id, guest_user_id, host_id, check_in, check_out, adults, children, infants, currency_code, total_minor, status, message_to_host, created_at'
       )
-      .eq('guest_user_id', userId)
-      .order('created_at', { ascending: false });
+      ;
+    if(!allVisible)query=query.eq('guest_user_id',userId);
+    const {data,error}=await query.order('created_at',{ascending:false});
 
     if (error) {
       return { ok: false, code: error.code ?? 'RESERVATION_QUERY_FAILED', error: error.message };
@@ -168,6 +185,8 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       const failure = breakdownsRes.error ?? propsRes.error;
       return { ok: false, code: failure?.code ?? 'RESERVATION_DETAILS_FAILED', error: failure?.message ?? 'Unable to load reservation details.' };
     }
+    const guests = allVisible && resIds.length ? await this.client.from('reservation_guests').select('reservation_id,guest_name,guest_email').in('reservation_id',resIds).eq('guest_type','primary_adult') : {data:[],error:null};
+    if(guests.error)return {ok:false,code:guests.error.code,error:guests.error.message};
     const bdMap = new Map((breakdownsRes.data ?? []).map((b) => [b.reservation_id, b]));
     const propMap = new Map((propsRes.data ?? []).map((p) => [p.id, p]));
 
@@ -183,8 +202,8 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         propertySlug: prop?.slug ?? row.property_id,
         propertyTitle: prop?.title ?? 'Property',
         guestId: row.guest_user_id,
-        guestName: '',
-        guestEmail: '',
+        guestName: guests.data?.find(g=>g.reservation_id===row.id)?.guest_name ?? '',
+        guestEmail: guests.data?.find(g=>g.reservation_id===row.id)?.guest_email ?? '',
         hostId: row.host_id,
         checkIn: row.check_in,
         checkOut: row.check_out,
@@ -207,6 +226,71 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
     });
 
     return { ok: true, data: mapped };
+  }
+
+  async readCalendar(properties:Property[]):Promise<RepositoryResult<BlockedDate[]>>{
+    const [calendar,own]=await Promise.all([this.client.rpc('public_calendar',{}),this.client.from('property_availability').select('property_id,stay_date').eq('is_available',false).limit(1000)]);
+    const err=calendar.error ?? own.error;if(err)return {ok:false,code:err.code,error:err.message};
+    const visible=new Set(properties.map(p=>p.id));
+    const rows=[...(calendar.data ?? []),...(own.data ?? [])].filter(r=>visible.has(r.property_id));
+    return {ok:true,data:Array.from(new Map(rows.map(r=>[r.property_id+':'+r.stay_date,{id:r.property_id+':'+r.stay_date,propertyId:r.property_id,date:r.stay_date,reason:'Unavailable'}])).values())};
+  }
+
+  async saveListing(property:Property,owner:string,initialBlocks:string[],existing?:Property):Promise<RepositoryResult<string>>{
+    const uploaded:string[]=[];
+    const photoPaths:string[]=[];
+    try{
+      for(const image of property.images){
+        const existingPath=existing?.photoPaths?.[existing.images.indexOf(image)];
+        if(existingPath){photoPaths.push(existingPath);continue;}
+        if(!/^data:image\/(jpeg|png|webp);base64,/.test(image))throw Error('Upload your own JPEG, PNG or WebP photos.');
+        const blob=await (await fetch(image)).blob();
+        if(blob.size>5*1024*1024)throw Error('Photo exceeds 5 MB.');
+        const ext=blob.type==='image/jpeg'?'jpg':blob.type==='image/png'?'png':'webp';
+        const path=owner+'/'+property.id+'/'+crypto.randomUUID()+'.'+ext;
+        const result=await this.client.storage.from('property-photos-private').upload(path,blob,{contentType:blob.type,upsert:false});
+        if(result.error)throw result.error;
+        uploaded.push(path);photoPaths.push(path);
+      }
+      const payload=JSON.parse(JSON.stringify({...property,images:undefined,photoPaths,initialBlocks})) as Json;
+      const {data,error}=await this.client.rpc('save_listing',{p_payload:payload,p_submit:property.status!=='draft'});
+      if(error || !data)throw error ?? Error('Listing transaction failed.');
+      return {ok:true,data};
+    }catch(e){
+      // Orphan cleanup only; database policy prevents deleting linked photos.
+      if(uploaded.length)await this.client.storage.from('property-photos-private').remove(uploaded);
+      return {ok:false,code:'LISTING_SAVE_FAILED',error:e instanceof Error?e.message:'Unable to save listing.'};
+    }
+  }
+
+  async listReviews():Promise<RepositoryResult<Review[]>>{
+    const {data,error}=await this.client.rpc('read_reviews',{});
+    if(error)return {ok:false,code:error.code,error:error.message};
+    return {ok:true,data:(data ?? []).map(r=>({id:r.id,propertyId:r.property_id,reservationId:r.reservation_id ?? undefined,userId:r.author_user_id ?? undefined,authorName:r.author_name,authorLocation:r.author_location,rating:r.rating,date:r.created_at.slice(0,10),comment:r.comment}))};
+  }
+
+  async listThreads(properties:Property[],hosts:{id:string;name:string}[],owner:string,ownerName:string):Promise<RepositoryResult<MessageThread[]>>{
+    const {data:members,error:memberError}=await this.client.from('conversation_participants').select('conversation_id').eq('user_id',owner);
+    if(memberError)return {ok:false,code:memberError.code,error:memberError.message};
+    const ids=(members ?? []).map(m=>m.conversation_id);
+    if(!ids.length)return {ok:true,data:[]};
+    const [threads,participants,messages]=await Promise.all([
+      this.client.from('conversations').select('*').in('id',ids),
+      this.client.from('conversation_participants').select('*').in('conversation_id',ids),
+      this.client.from('messages').select('*').in('conversation_id',ids).order('created_at',{ascending:true}).limit(1000),
+    ]);
+    const err=threads.error ?? participants.error ?? messages.error;
+    if(err)return {ok:false,code:err.code,error:err.message};
+    return {ok:true,data:(threads.data ?? []).flatMap(t=>{
+      const prop=properties.find(p=>p.id===t.property_id);
+      const guest=participants.data?.find(p=>p.conversation_id===t.id && p.role_in_thread==='guest');
+      const host=participants.data?.find(p=>p.conversation_id===t.id && p.role_in_thread==='host');
+      if(!guest || !host || !prop)return [];
+      const hostName=hosts.find(h=>h.id===prop.hostId)?.name ?? 'Host';
+      const guestName=guest.user_id===owner?ownerName:'Traveler';
+      const threadMessages=(messages.data ?? []).filter(m=>m.conversation_id===t.id).map(m=>({id:m.id,sender:m.sender_user_id===host.user_id?'host' as const:'guest' as const,senderName:m.sender_user_id===host.user_id?hostName:guestName,text:m.body,sentAt:m.created_at}));
+      return [{id:t.id,propertyId:t.property_id,propertyTitle:prop.title,hostId:prop.hostId,hostName,guestId:guest.user_id,guestName,updatedAt:threadMessages.at(-1)?.sentAt ?? t.updated_at,messages:threadMessages}];
+    })};
   }
 
   async createReservationRequest(
@@ -233,12 +317,13 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       };
     }
 
-    const { data: bd } = await this.client
+    const { data: bd, error: breakdownError } = await this.client
       .from('reservation_price_breakdowns')
       .select('*')
       .eq('reservation_id', data.id)
       .maybeSingle();
 
+    if (breakdownError || !bd) return {ok:false,code:breakdownError?.code ?? 'RESERVATION_PRICE_INCOMPLETE',error:breakdownError?.message ?? 'Reservation price details are unavailable; refresh your trips before retrying.'};
     return {
       ok: true,
       data: {
