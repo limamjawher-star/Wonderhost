@@ -99,6 +99,21 @@ try{
  await go(b,'/admin');await b.getByRole('heading',{name:'Administrator access restricted'}).waitFor();
  await go(m,'/admin');await m.getByRole('navigation',{name:'Admin sections'}).waitFor();
  console.log('PASS: four independent real authenticated browsers, favorite isolation, booking and host acceptance, inbox replies and admin restrictions');
+ await a.getByRole('button',{name:/^Notifications/}).click();
+ await a.getByText('New message',{exact:true}).first().waitFor();
+ await a.getByRole('button',{name:'Mark all read',exact:true}).click();
+ await a.getByRole('button',{name:'Notifications (0)',exact:true}).waitFor();
+ assert.equal(check(await guest.from('notifications').select('id').is('read_at',null)).length,0);
+ assert.equal(check(await other.from('notifications').select('id').neq('user_id',accounts.other.id)).length,0);
+ await go(a,'/contact');
+ await a.getByLabel('Message',{exact:true}).fill('Connected support browser verification');
+ await a.getByRole('button',{name:'Send message',exact:true}).click();
+ await a.getByText('Your inquiry has been received by the support team.',{exact:false}).waitFor();
+ await go(m,'/admin');
+ await m.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:/^Reviews & inquiries/}).click();
+ await m.getByText('Connected support browser verification',{exact:true}).waitFor();
+ assert.equal(check(await other.from('contact_inquiries').select('id')).length,0);
+ console.log('PASS: notification read persistence, independent account isolation and support inquiry visible in admin inbox');
  // Real independent request race, not a sequential overlap assertion.
  const [ra,rb]=await Promise.all([guest.rpc('create_reservation_request',{p_property_id:pid,p_check_in:date(110),p_check_out:date(114),p_adults:2,p_guest_name:'Guest Alpha',p_idempotency_key:'race-a'}),other.rpc('create_reservation_request',{p_property_id:pid,p_check_in:date(110),p_check_out:date(114),p_adults:2,p_guest_name:'Guest Beta',p_idempotency_key:'race-b'})]);
  assert.ok(!ra.error && !rb.error,'Two pending requests should coexist');
