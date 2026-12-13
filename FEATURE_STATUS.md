@@ -65,3 +65,5 @@ Adds database notification/support/review moderation, administrator-only account
 
 ### Traveler comparison
 Search and favorites now support selecting up to three published stays, comparing original-currency prices, date-specific estimates, capacity, reviews, cancellation and amenities. Selection is page-local and only uses current visible published inventory. Comparison is not a booking guarantee. EN/FR/AR controls included. Loading and connected catalog error states distinguish initial loading from genuinely empty results. No homepage redesign or new dependencies.
+
+Search and comparison links now retain validated date and guest selection into the booking form, including return after sign-in. Invalid date ranges are discarded. Property detail distinguishes loading from not-found. No new dependencies.

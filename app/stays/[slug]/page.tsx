@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getAppMode } from '@/lib/env';
 import { SEED_PROPERTIES } from '@/data/properties';
 import { PropertyDetailClient } from '@/components/PropertyDetailClient';
+import {parseTripSelection} from '@/lib/trip-selection';
 
 export async function generateMetadata({
   params,
@@ -28,10 +29,12 @@ export async function generateMetadata({
 }
 
 export default async function StayDetailPage({
-  params,
+  params,searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams:Promise<Record<string,string|string[]|undefined>>;
 }) {
   const { slug } = await params;
-  return <PropertyDetailClient slug={slug} />;
+  const trip=parseTripSelection(await searchParams);
+  return <PropertyDetailClient key={slug+JSON.stringify(trip)} slug={slug} initialTrip={trip} />;
 }

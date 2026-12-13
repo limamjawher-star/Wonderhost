@@ -7,14 +7,16 @@ import type { Property } from '@/data/types';
 import { useApp } from '@/i18n/context';
 import { activeOfferDiscount, getEffectiveNightlyMinor } from '@/lib/pricing';
 import { StayImage } from './StayImage';
+import {stayHref,type TripSelection} from '@/lib/trip-selection';
 
 interface PropertyCardProps {
   property: Property;
   priority?: boolean;
+  trip?:TripSelection;
   comparison?: {selected:boolean;disabled:boolean;label:string;removeLabel:string;onToggle:()=>void};
 }
 
-export function PropertyCard({ property, priority = false, comparison }: PropertyCardProps) {
+export function PropertyCard({ property, priority = false, comparison, trip }: PropertyCardProps) {
   const { t, formatPrice, isFavorite, toggleFavorite } = useApp();
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
@@ -60,7 +62,7 @@ export function PropertyCard({ property, priority = false, comparison }: Propert
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
-        <Link href={`/stays/${property.slug}`} className="block">
+        <Link href={stayHref(property.slug,trip)} className="block">
           <StayImage
             src={images[activeIndex % images.length]}
             alt={`${property.title} in ${property.city}, ${property.country}`}
@@ -129,7 +131,7 @@ export function PropertyCard({ property, priority = false, comparison }: Propert
       </div>
 
       {/* Editorial unboxed metadata matching reference screenshots */}
-      <Link href={`/stays/${property.slug}`} className="pt-3 block space-y-1 focus-visible:outline-2 focus-visible:outline-wh-navy rounded-sm">
+      <Link href={stayHref(property.slug,trip)} className="pt-3 block space-y-1 focus-visible:outline-2 focus-visible:outline-wh-navy rounded-sm">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-serif-display text-[21px] font-semibold text-wh-navy leading-snug truncate">
             {property.title}

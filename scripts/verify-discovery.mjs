@@ -48,6 +48,17 @@ try {
   await compare.getByRole('button',{name:'Clear comparison'}).click();
   assert.equal(await compare.count(),0);
   console.log('PASS: three-stay comparison, selection cap, mobile layout and clear');
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+'/search?adults=2&children=1');
+  await page.locator('html[data-wh-ready=true]').waitFor();
+  const stayLink=page.locator('article a[href^="/stays/"]').first();
+  await stayLink.click();
+  await page.locator('html[data-wh-ready=true]').waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('children'),'1');
+  assert.equal(await page.locator('input[type=number]').filter({visible:true}).nth(0).inputValue(),'2');
+  assert.equal(await page.locator('input[type=number]').filter({visible:true}).nth(1).inputValue(),'1');
+  console.log('PASS: search guest selection preserved into booking');
+  await page.setViewportSize({width:390,height:844});
   await page.goto(base);
   await page.locator('html[data-wh-ready=true]').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
