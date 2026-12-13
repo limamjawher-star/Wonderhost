@@ -22,3 +22,7 @@
 ## Phase 3 recovery — 2026-12-13
 
 The saved repository includes local registration, seasonal rates, local review eligibility, notifications, photo ordering and IndexedDB helpers. These are implemented locally, not certified as multi-user services. Recovery changes enforce a 365-night maximum, valid guest counts, currency-aware price search, minimum stays and occupied-night blocking safeguards; consolidate generated duplicate routes; restore the correct host storefront and update customer-facing preview terminology. Regression tests added. Hosted database, payments, email and real cross-device isolation remain unverified/inactive. See GitHub Actions for actual check results; browser workflows still require verification.
+
+### Local persistence hardening
+
+IndexedDB operations now close their connections and report write success only after transaction completion. Photo processing rejects unreadable images and storage failures instead of silently reporting success. The verification workflow includes a production-server HTTP smoke test. This check does not replace interactive browser testing or cross-device security certification.
