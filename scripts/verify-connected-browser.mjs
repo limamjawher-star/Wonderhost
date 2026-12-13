@@ -99,7 +99,7 @@ try{
  await go(b,'/admin');await b.getByRole('heading',{name:'Administrator access restricted'}).waitFor();
  await go(m,'/admin');await m.getByRole('navigation',{name:'Admin sections'}).waitFor();
  console.log('PASS: four independent real authenticated browsers, favorite isolation, booking and host acceptance, inbox replies and admin restrictions');
- await a.getByRole('button',{name:/^Notifications/}).click();
+ await a.getByRole('button',{name:/^Notifications \(\d+\)$/}).click();
  await a.getByText('New message',{exact:true}).first().waitFor();
  await a.getByRole('button',{name:'Mark all read',exact:true}).click();
  await a.getByRole('button',{name:'Notifications (0)',exact:true}).waitFor();

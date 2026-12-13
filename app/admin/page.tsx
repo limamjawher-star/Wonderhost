@@ -740,7 +740,7 @@ export default function AdminDashboardPage() {
 
           {tab === 'currencies' && (
             <div className="space-y-6">
-              {appMode==='connected' && <p className="text-xs text-wh-muted">Marketplace configuration is read-only pending connected settings management.</p>}
+              {appMode==='connected' && <p className="text-xs text-wh-muted">New listings always require review. Other marketplace settings are stored in Supabase.</p>}
               <div className="border border-wh-border rounded-2xl p-5 space-y-4">
                 <h2 className="font-serif-display text-2xl font-semibold text-wh-navy">
                   Marketplace rules &amp; banner
@@ -770,7 +770,6 @@ export default function AdminDashboardPage() {
                     <input
                       type="checkbox"
                       checked={platformSettings.allowInstantBooking}
-                              disabled={appMode==='connected'}
                       onChange={(e) =>
                         updatePlatformSettings(
                           { allowInstantBooking: e.target.checked },
@@ -786,14 +785,12 @@ export default function AdminDashboardPage() {
                   <input
                     type="text"
                     value={activeBannerDraft}
-                              disabled={appMode==='connected'}
                     onChange={(e) => setBannerDraft(e.target.value)}
                     placeholder="Optional top-of-site notice banner (leave empty to hide)..."
                     className="flex-1 px-3.5 py-2 rounded-xl border border-wh-border text-xs"
                   />
                   <button
                     type="button"
-                    disabled={appMode==='connected'}
                     onClick={() => {
                       updatePlatformSettings(
                         { maintenanceBanner: activeBannerDraft.trim() },
@@ -833,7 +830,7 @@ export default function AdminDashboardPage() {
                             <td className="py-3 px-4 text-end">
                               <button
                                 type="button"
-                                disabled={appMode==='connected'}
+                                disabled={appMode==='connected' && c.code==='USD'}
                         onClick={() => handleToggleCurrency(c.code)}
                                 className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
                                   enabled
@@ -893,7 +890,7 @@ export default function AdminDashboardPage() {
                           <td className="py-3 px-4">
                             <select
                               value={u.role}
-                              disabled={appMode==='connected'}
+                              disabled={appMode==='connected' && (u.role==='admin' || u.id===user?.id)}
                               onChange={(e) => {
                                 const nextRole = e.target.value as UserRole;
                                 updateUserStatusOrRole(
@@ -914,7 +911,7 @@ export default function AdminDashboardPage() {
                             >
                               <option value="traveler">traveler</option>
                               <option value="host">host</option>
-                              <option value="admin">admin</option>
+                              {(appMode!=='connected' || u.role==='admin') && <option value="admin">admin</option>}
                             </select>
                           </td>
                           <td className="py-3 px-4 text-xs uppercase font-semibold">
@@ -923,7 +920,7 @@ export default function AdminDashboardPage() {
                           <td className="py-3 px-4 text-end">
                             <button
                               type="button"
-                              disabled={appMode==='connected'}
+                              disabled={appMode==='connected' && (u.role==='admin' || u.id===user?.id)}
                               onClick={() =>
                                 updateUserStatusOrRole(
                                   u.id,
@@ -982,7 +979,6 @@ export default function AdminDashboardPage() {
                           <td className="py-3 px-4 text-center">
                             <button
                               type="button"
-                              disabled={appMode==='connected'}
                               onClick={() =>
                                 updateHostProfile(
                                   h.id,
@@ -1002,7 +998,6 @@ export default function AdminDashboardPage() {
                           <td className="py-3 px-4 text-end">
                             <button
                               type="button"
-                              disabled={appMode==='connected'}
                               onClick={() =>
                                 updateHostProfile(
                                   h.id,

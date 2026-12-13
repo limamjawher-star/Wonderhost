@@ -15,11 +15,12 @@ revoke all on all tables in schema public from public,anon,authenticated;
 revoke execute on all functions in schema public from public,anon,authenticated;
 update storage.buckets set public=false where id in ('property-photos-public','property-photos-private','avatars');
 SQL
-for migration in wonderhost_security_hardening_staging_slice wonderhost_connected_account_and_communication wonderhost_private_helpers_and_policy_optimization wonderhost_connected_listing_and_private_media wonderhost_connected_booking_and_host_edits wonderhost_publication_media_review_privacy wonderhost_release_verified_staging_rpc_grants wonderhost_notifications_review_reports_support; do
+for migration in wonderhost_security_hardening_staging_slice wonderhost_connected_account_and_communication wonderhost_private_helpers_and_policy_optimization wonderhost_connected_listing_and_private_media wonderhost_connected_booking_and_host_edits wonderhost_publication_media_review_privacy wonderhost_release_verified_staging_rpc_grants wonderhost_notifications_review_reports_support wonderhost_advanced_admin_controls wonderhost_atomic_host_calendar_ranges; do
  psql "$DB_URL" -v ON_ERROR_STOP=1 -f "supabase/hosted/$migration.sql" >/dev/null
 done
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/connected_operations_verification.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/connected_support_verification.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/connected_host_admin_verification.sql
 export NEXT_PUBLIC_APP_MODE=connected
 export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
 export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
