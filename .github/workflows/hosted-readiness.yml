@@ -1,8 +1,11 @@
 name: WonderHost hosted readiness
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - '.github/workflows/hosted-readiness.yml'
+      - 'netlify.toml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +14,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+      - name: Validate production build settings without exposing values
+        run: |
+          python - <<'PY'
+          import tomllib
+          with open('netlify.toml','rb') as f: config=tomllib.load(f)
+          env=config['context']['production']['environment']
+          assert env['NEXT_PUBLIC_APP_MODE']=='connected'
+          assert env['NEXT_PUBLIC_SUPABASE_URL']=='https://czeogsdqtofndmaclobt.supabase.co'
+          assert env['NEXT_PUBLIC_SITE_URL']=='https://wonderhost.netlify.app'
+          assert env['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'].startswith('sb_publishable_')
+          print('PASS: production build configuration')
+          PY
       - name: Verify public Netlify deployment without modifying data
+        if: github.event_name != 'pull_request'
         run: |
           set -eu
           base=https://wonderhost.netlify.app
