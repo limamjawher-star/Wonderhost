@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { CURRENCIES, SUBSCRIPTION_PLANS } from '@/config/platform';
@@ -372,6 +373,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [localCollections, setLocalCollections] = useState<LocalCollections>({});
   const [connectedSavedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [user, setUser] = useState<UserAccount | null>(null);
+  const connectedSession = useRef<string | null>(null);
+  const favoriteWrites = useRef(new Set<string>());
   const collection = getLocalCollection(localCollections, user);
   const favorites = appMode === 'demo' ? collection.favorites : connectedFavorites;
   const savedSearches = appMode === 'demo' ? collection.savedSearches : connectedSavedSearches;
@@ -539,146 +542,90 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     let active = true;
 
-    const loadConnectedUserSession = async (userId: string, email: string) => {
-      const supabase = getSupabaseBrowserClient();
-      if (!supabase || !active) return;
-
-      const repo = new SupabaseMarketplaceRepository(supabase);
-      const [profileRes, rolesRes, hostRes, prefsRes, favsRes, resList] = await Promise.all([
-        supabase
-          .from('profiles')
-          .select('full_name, phone, bio')
-          .eq('id', userId)
-          .maybeSingle(),
-        supabase.from('user_roles').select('role').eq('user_id', userId),
-        supabase.from('host_profiles').select('id').eq('user_id', userId).maybeSingle(),
-        supabase
-          .from('user_preferences')
-          .select('preferred_locale, preferred_currency')
-          .eq('user_id', userId)
-          .maybeSingle(),
-        supabase.from('favorites').select('property_id').eq('user_id', userId),
-        repo.listUserReservations(userId),
-      ]);
-
-      if (!active) return;
-
-      if (rolesRes.error) {
-        setConnectedError(`Connected role lookup failed: ${rolesRes.error.message}`);
-        return;
-      }
-
-      const roles: UserRole[] = (rolesRes.data ?? []).map((r) => r.role as UserRole);
-      if (roles.length === 0) roles.push('traveler');
-
-      const prefLocale = (prefsRes.data?.preferred_locale as Locale | undefined) ?? 'en';
-      const prefCurrency =
-        (prefsRes.data?.preferred_currency as CurrencyCode | undefined) ?? 'USD';
-
-      setLocaleState(prefLocale);
-      setCurrencyState(prefCurrency);
-      setFavorites((favsRes.data ?? []).map((f) => f.property_id));
-      if (resList.ok) {
-        setReservations(resList.data);
-      } else {
-        setConnectedError(resList.error);
-      }
-
-      setUser({
-        id: userId,
-        name: profileRes.data?.full_name || email.split('@')[0] || 'Account',
-        email,
-        role: resolvePrimaryRole(roles),
-        roles,
-        hostId: hostRes.data?.id ?? undefined,
-        preferredLocale: prefLocale,
-        preferredCurrency: prefCurrency,
-        phone: profileRes.data?.phone ?? undefined,
-        bio: profileRes.data?.bio ?? undefined,
-        isDemoAccount: false,
-      });
+    let generation = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clearPrivate = () => {
+      connectedSession.current = null;
+      setUser(null);
+      setFavorites([]);
+      setSavedSearches([]);
+      setReservations([]);
+      setThreads([]);
+      setNotifications([]);
     };
-
-    const initConnected = async () => {
-      const savedLoc = readStorage<Locale>(STORAGE_KEYS.locale, 'en');
-      const savedCur = readStorage<CurrencyCode>(STORAGE_KEYS.currency, 'USD');
-      const savedSrch = readStorage<SavedSearch[]>(STORAGE_KEYS.savedSearches, []);
-      if (active) {
-        setLocaleState(savedLoc);
-        setCurrencyState(savedCur);
-        setSavedSearches(savedSrch);
-      }
-
-      const supabase = getSupabaseBrowserClient();
-      if (!supabase) {
-        if (active) {
-          setConnectedError(
-            env.configError ??
-              'Connected mode is active, but Supabase credentials are missing or invalid.'
-          );
-          setHydrated(true);
-        }
-        return;
-      }
-
-      const repo = new SupabaseMarketplaceRepository(supabase);
-      const [propsRes, authRes] = await Promise.all([
-        repo.listPublishedProperties(),
-        supabase.auth.getUser(),
-      ]);
-
-      if (!active) return;
-
-      if (!propsRes.ok) {
-        setConnectedError(propsRes.error);
-        setConnectedProperties([]);
-      } else {
-        setConnectedError(null);
-        setConnectedProperties(propsRes.data);
-      }
-
-      if (authRes.data.user) {
-        await loadConnectedUserSession(
-          authRes.data.user.id,
-          authRes.data.user.email ?? ''
-        );
-      } else {
-        setUser(null);
-        setFavorites([]);
-        setReservations([]);
-      }
-
-      if (active) {
-        setHydrated(true);
-      }
-    };
-
-    void initConnected();
-
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      return () => {
-        active = false;
-      };
+      setConnectedError(env.configError ?? 'Connected credentials are not configured.');
+      setHydrated(true);
+      return () => { active = false; };
     }
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      if (session?.user) {
-        void loadConnectedUserSession(session.user.id, session.user.email ?? '');
-      } else {
-        setUser(null);
-        setFavorites([]);
-        setReservations([]);
+    const loadSession = async (expectedGeneration: number) => {
+      if (!active || generation !== expectedGeneration) return;
+      const authRes = await supabase.auth.getUser();
+      if (!active || generation !== expectedGeneration) return;
+      const account = authRes.data.user;
+      const repo = new SupabaseMarketplaceRepository(supabase);
+      const [propsRes, hostCatalog] = await Promise.all([
+        repo.listPublishedProperties(),
+        supabase.from('host_profiles').select('id,slug,display_name,city,country,bio,languages,response_rate_pct,response_time_hours,avatar_url,is_verified,created_at'),
+      ]);
+      if (!active || generation !== expectedGeneration) return;
+      setConnectedProperties(propsRes.ok ? propsRes.data : []);
+      if (hostCatalog.error) setHosts([]);
+      else setHosts((hostCatalog.data ?? []).map(h => ({
+        id:h.id, slug:h.slug, name:h.display_name, city:h.city, country:h.country,
+        bio:h.bio, languages:h.languages, joinedYear:Number(h.created_at.slice(0,4)),
+        responseRate:h.response_rate_pct,responseTimeHours:h.response_time_hours,
+        avatarUrl:h.avatar_url ?? '',verifiedDemo:false,planId:'free' as const,status:'active' as const,
+      })));
+      if (!propsRes.ok || hostCatalog.error) {
+        setConnectedError(!propsRes.ok ? propsRes.error : hostCatalog.error?.message ?? 'Host catalog unavailable');
+      } else setConnectedError(null);
+      if (!account) { clearPrivate(); setHydrated(true); return; }
+      const userId = account.id;
+      const [profileRes, rolesRes, hostRes, prefsRes, favsRes, searchRes, resList] = await Promise.all([
+        supabase.from('profiles').select('full_name,phone,bio,avatar_url').eq('id',userId).maybeSingle(),
+        supabase.from('user_roles').select('role').eq('user_id',userId),
+        supabase.from('host_profiles').select('id').eq('user_id',userId).maybeSingle(),
+        supabase.from('user_preferences').select('preferred_locale,preferred_currency').eq('user_id',userId).maybeSingle(),
+        supabase.from('favorites').select('property_id').eq('user_id',userId),
+        supabase.from('saved_searches').select('id,label,query_string,destination,category_slug,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(20),
+        repo.listUserReservations(userId),
+      ]);
+      if (!active || generation !== expectedGeneration) return;
+      const roles: UserRole[] = (rolesRes.data ?? []).map(r=>r.role as UserRole);
+      if (profileRes.error || rolesRes.error || hostRes.error || prefsRes.error || !profileRes.data || !roles.length) {
+        clearPrivate();
+        setConnectedError('Unable to verify your connected account and permissions.');
+        setHydrated(true);
+        return;
       }
-    });
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
+      const prefLocale=(prefsRes.data?.preferred_locale as Locale | undefined) ?? 'en';
+      const prefCurrency=(prefsRes.data?.preferred_currency as CurrencyCode | undefined) ?? 'USD';
+      connectedSession.current=userId;
+      setLocaleState(prefLocale);setCurrencyState(prefCurrency);
+      setFavorites(favsRes.error?[]:(favsRes.data ?? []).map(f=>f.property_id));
+      setSavedSearches(searchRes.error?[]:(searchRes.data ?? []).map(s=>({id:s.id,label:s.label,queryString:s.query_string,destination:s.destination ?? undefined,category:s.category_slug ?? undefined,createdAt:s.created_at})));
+      setReservations(resList.ok?resList.data:[]);
+      if(favsRes.error || searchRes.error || !resList.ok) setConnectedError(favsRes.error?.message ?? searchRes.error?.message ?? (!resList.ok?resList.error:'Account data unavailable'));
+      setUser({id:userId,name:profileRes.data.full_name || account.email?.split('@')[0] || 'Account',email:account.email ?? '',role:resolvePrimaryRole(roles),roles,hostId:hostRes.data?.id ?? undefined,preferredLocale:prefLocale,preferredCurrency:prefCurrency,phone:profileRes.data.phone ?? undefined,bio:profileRes.data.bio ?? undefined,avatarUrl:profileRes.data.avatar_url ?? undefined,isDemoAccount:false});
+      setHydrated(true);
     };
+    const schedule = () => {
+      const current=++generation;
+      clearTimeout(timer);
+      clearPrivate();
+      // Defer API calls outside the auth callback to avoid re-entering the auth lock.
+      timer=setTimeout(()=>{void loadSession(current).catch(()=>{
+        if(active && generation===current){clearPrivate();setConnectedError('Connected account lookup failed.');setHydrated(true);}
+      });},0);
+    };
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{
+      if(active && event!=='TOKEN_REFRESHED') schedule();
+    });
+    schedule();
+    return ()=>{active=false;generation++;clearTimeout(timer);subscription.unsubscribe();connectedSession.current=null;};
   }, [appMode, env.configError]);
 
   useEffect(() => {
@@ -806,29 +753,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           pushToast('Supabase client unavailable.', 'error');
           return;
         }
-        const wasSaved = favorites.includes(propertyId);
-        setFavorites((prev) =>
-          wasSaved ? prev.filter((id) => id !== propertyId) : [...prev, propertyId]
-        );
-        const repo = new SupabaseMarketplaceRepository(supabase);
-        void repo.toggleFavorite(user.id, propertyId).then((res) => {
-          if (!res.ok) {
-            setFavorites((prev) =>
-              wasSaved
-                ? prev.includes(propertyId)
-                  ? prev
-                  : [...prev, propertyId]
-                : prev.filter((id) => id !== propertyId)
-            );
-            pushToast(res.error, 'error');
-          }
-        });
+        const owner=user.id;
+        if(connectedSession.current!==owner) return;
+        const key=owner+':'+propertyId;
+        if(favoriteWrites.current.has(key)) return;
+        favoriteWrites.current.add(key);
+        const repo=new SupabaseMarketplaceRepository(supabase);
+        void repo.toggleFavorite(owner,propertyId).then(res=>{
+          if(connectedSession.current!==owner) return;
+          if(!res.ok){pushToast(res.error,'error');return;}
+          setFavorites(prev=>res.data.saved?Array.from(new Set([...prev,propertyId])):prev.filter(id=>id!==propertyId));
+        }).catch(()=>{if(connectedSession.current===owner)pushToast('Unable to update favorite.','error');}).finally(()=>favoriteWrites.current.delete(key));
         return;
       }
 
       updateCollection((current) => ({ ...current, favorites: current.favorites.includes(propertyId) ? current.favorites.filter((id) => id !== propertyId) : [...current.favorites, propertyId] }));
     },
-    [appMode, favorites, pushToast, updateCollection, user]
+    [appMode, pushToast, updateCollection, user]
   );
 
   const isFavorite = useCallback(
@@ -847,28 +788,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (appMode === 'demo') {
         updateCollection((current) => ({ ...current, savedSearches: [item, ...current.savedSearches.filter((s) => s.queryString !== search.queryString)].slice(0, 20) }));
       } else {
-        setSavedSearches((prev) => {
-          const next = [item, ...prev.filter((s) => s.queryString !== search.queryString)].slice(0, 20);
-          persistLocalRecord(STORAGE_KEYS.savedSearches, next);
-          return next;
+        const supabase=getSupabaseBrowserClient();
+        if(!user || !supabase || connectedSession.current!==user.id){pushToast('Sign in to save searches.','info');return;}
+        const owner=user.id;
+        if(connectedSavedSearches.some(s=>s.queryString===search.queryString)) return;
+        if(connectedSavedSearches.length>=20){pushToast('Remove a saved search before adding another.','info');return;}
+        void supabase.from('saved_searches').insert({user_id:owner,label:search.label,query_string:search.queryString,destination:search.destination ?? null,category_slug:search.category && search.category!=='all'?search.category:null}).select('id,created_at').single().then(({data,error})=>{
+          if(connectedSession.current!==owner)return;
+          if(error || !data){pushToast(error?.message ?? 'Unable to save search.','error');return;}
+          setSavedSearches(prev=>[{...item,id:data.id,createdAt:data.created_at},...prev].slice(0,20));
+          pushToast(translate(locale,'searchSaved'),'success');
         });
+        return;
       }
       pushToast(translate(locale, 'searchSaved'), 'success');
     },
-    [appMode, hydrated, locale, pushToast, updateCollection]
+    [appMode, connectedSavedSearches, hydrated, locale, pushToast, updateCollection, user]
   );
 
   const removeSavedSearch = useCallback((id: string) => {
     if (appMode === 'demo') {
       updateCollection((current) => ({ ...current, savedSearches: current.savedSearches.filter((s) => s.id !== id) }));
     } else {
-      setSavedSearches((prev) => {
-        const next = prev.filter((s) => s.id !== id);
-        persistLocalRecord(STORAGE_KEYS.savedSearches, next);
-        return next;
+      const supabase=getSupabaseBrowserClient();
+      if(!user || !supabase || connectedSession.current!==user.id)return;
+      const owner=user.id;
+      void supabase.from('saved_searches').delete().eq('id',id).eq('user_id',owner).then(({error})=>{
+        if(connectedSession.current!==owner)return;
+        if(error){pushToast(error.message,'error');return;}
+        setSavedSearches(prev=>prev.filter(s=>s.id!==id));
       });
     }
-  }, [appMode, updateCollection]);
+  }, [appMode, pushToast, updateCollection,user]);
 
   const recordPropertyView = useCallback((propertyId: string) => {
     updateCollection((current) => current.recentlyViewed[0] === propertyId ? current : { ...current, recentlyViewed: [propertyId, ...current.recentlyViewed.filter((id) => id !== propertyId)].slice(0, 12) });
@@ -1036,9 +987,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             pushToast(error.message, 'error');
             return;
           }
+          connectedSession.current=null;
           setUser(null);
           setFavorites([]);
+          setSavedSearches([]);
           setReservations([]);
+          setThreads([]);
+          setNotifications([]);
           pushToast('Signed out', 'info');
         });
       }
@@ -1076,7 +1031,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             pushToast(pRes.error?.message || prefRes.error?.message || 'Update failed', 'error');
             return;
           }
-          setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+          if (connectedSession.current !== user.id) return;
+          setUser((prev) => prev?.id===user.id ? { ...prev, name:patch.name ?? prev.name,phone:patch.phone ?? prev.phone,bio:patch.bio ?? prev.bio,preferredLocale:patch.preferredLocale ?? prev.preferredLocale,preferredCurrency:patch.preferredCurrency ?? prev.preferredCurrency } : prev);
           pushToast('Profile saved', 'success');
         });
         return;

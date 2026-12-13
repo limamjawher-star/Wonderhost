@@ -233,12 +233,13 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       };
     }
 
-    const { data: bd } = await this.client
+    const { data: bd, error: breakdownError } = await this.client
       .from('reservation_price_breakdowns')
       .select('*')
       .eq('reservation_id', data.id)
       .maybeSingle();
 
+    if (breakdownError || !bd) return {ok:false,code:breakdownError?.code ?? 'RESERVATION_PRICE_INCOMPLETE',error:breakdownError?.message ?? 'Reservation price details are unavailable; refresh your trips before retrying.'};
     return {
       ok: true,
       data: {

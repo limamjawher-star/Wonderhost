@@ -46,3 +46,7 @@ The unused Gemini SDK and Firebase CLI dependencies were removed; the lock graph
 Discovery hardening: sanitized query enums and counts, accent-insensitive destination matching, direct interval availability checks, invalid date rejection, and text-only Leaflet popup content. The discovery browser suite checks filters, map, localization, currency persistence and mobile overflow, and records a local navigation/resource timing snapshot (not field Core Web Vitals).
 
 Final local certification increment: shared draft validation, timezone and photo checks, unique listing IDs, unknown map locations excluded, validated message success handling and sequential same-origin tab refresh. Backend handover documents commercial blockers. No hosted service activated; simultaneous cross-tab writes remain unsupported.
+
+### Hosted connected account foundation
+
+Hosted migrations harden RLS, conversations, reviews, inventory and indexes. Connected session hydration now fails closed, clears old-account records, defers auth callbacks and scopes saved searches/favorites to authenticated database users. No production deployment or booking activation. Browser sign-in, storage uploads, complete host CRUD, connected messaging/reviews UI and real concurrency certification remain pending.
