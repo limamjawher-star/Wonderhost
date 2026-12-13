@@ -624,15 +624,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const schedule = () => {
       const current=++generation;
       clearTimeout(timer);
-      clearPrivate();
+      clearPrivate();setHydrated(false);
       setConnectedProperties([]);setHosts([]);setBlockedDates([]);setReviews([]);
       // Defer API calls outside the auth callback to avoid re-entering the auth lock.
       timer=setTimeout(()=>{void loadSession(current).catch(()=>{
         if(active && generation===current){clearPrivate();setConnectedError('Connected account lookup failed.');setHydrated(true);}
       });},0);
     };
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{
-      if(active && event!=='TOKEN_REFRESHED') schedule();
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(!active || event==='TOKEN_REFRESHED')return;
+      // Repeated same-account SIGNED_IN events must not erase the current workspace.
+      if(event==='SIGNED_IN' && session?.user.id===connectedSession.current)return;
+      schedule();
     });
     const refresh=async()=>{const current=++generation;await loadSession(current);};
     refreshConnected.current=refresh;
