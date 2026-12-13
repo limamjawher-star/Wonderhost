@@ -24,6 +24,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { buildHostReport,downloadCsv,nativeMoney,reservationCsv,safeCsv } from '@/lib/host-report';
 import { AMENITIES, PROPERTY_CATEGORIES } from '@/config/platform';
 import type {
   AmenityKey,
@@ -76,6 +77,7 @@ export default function HostDashboardPage() {
     updatePropertyOverride,
     transitionReservation,
     toggleBlockedDate,
+    setInventoryRange,
     sendMessage,
     pushToast,
   } = useApp();
@@ -84,6 +86,8 @@ export default function HostDashboardPage() {
   const [resFilter, setResFilter] = useState<string>('all');
   const [calPropId, setCalPropId] = useState<string>('');
   const [calMonthOffset, setCalMonthOffset] = useState(0);
+  const [reportMonth,setReportMonth]=useState(()=>new Date().toISOString().slice(0,7));
+  const [rangeStart,setRangeStart]=useState('');const [rangeEnd,setRangeEnd]=useState('');const [rangeBusy,setRangeBusy]=useState(false);
   const [selectedBookedRes, setSelectedBookedRes] = useState<Reservation | null>(null);
 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -162,6 +166,8 @@ export default function HostDashboardPage() {
     () => computeHostAnalytics(activeHostId, properties, reservations),
     [activeHostId, properties, reservations]
   );
+
+  const report=useMemo(()=>buildHostReport(activeHostId,properties,reservations,reportMonth),[activeHostId,properties,reservations,reportMonth]);
 
   const hostThreads = useMemo(
     () => threads.filter((th) => th.hostId === activeHostId),
@@ -452,7 +458,7 @@ export default function HostDashboardPage() {
                   </div>
                 </div>
                 <div className="rounded-2xl border border-wh-border p-5">
-                  <div className="text-xs text-wh-muted">30-day occupancy · Avg rate</div>
+                  <div className="text-xs text-wh-muted">Calendar-month occupancy · Reference average rate</div>
                   <div className="text-2xl font-bold text-wh-navy tabular-nums mt-1">
                     {analytics.occupancyPercent}% ·{' '}
                     {formatPrice(analytics.averageNightlyRateMinor, 'USD')}
@@ -642,6 +648,7 @@ export default function HostDashboardPage() {
                 </div>
               </div>
 
+              <div className="flex justify-end"><button type="button" disabled={!filteredReservations.length} onClick={()=>downloadCsv('wonderhost-reservations.csv',reservationCsv(filteredReservations))} className="px-4 py-2 rounded-full border border-wh-border text-xs font-semibold disabled:opacity-40">Export filtered reservations CSV</button></div>
               {filteredReservations.length === 0 ? (
                 <p className="text-sm text-wh-muted">No reservations matching this filter.</p>
               ) : (
@@ -655,7 +662,7 @@ export default function HostDashboardPage() {
                       >
                         <div className="space-y-1">
                           <div className="text-xs font-semibold uppercase text-wh-coral">
-                            {r.status} · {t('demoRequestTag')}
+                            {r.status} · {appMode==='connected'?'Reservation':t('demoRequestTag')}
                           </div>
                           <div className="font-serif-display text-xl font-semibold text-wh-navy">
                             {r.propertyTitle}
@@ -733,6 +740,12 @@ export default function HostDashboardPage() {
                 </select>
               </div>
 
+              {appMode==='connected' && <form className="border border-wh-border rounded-2xl p-4 flex flex-wrap items-end gap-3" onSubmit={e=>e.preventDefault()}>
+                <label className="text-xs font-semibold space-y-1"><span>From</span><input aria-label="Range start" type="date" min={getTodayIsoInTimezone(activeCalProp.timezone)} value={rangeStart} onChange={e=>setRangeStart(e.target.value)} className="block border border-wh-border rounded-lg px-3 py-2"/></label>
+                <label className="text-xs font-semibold space-y-1"><span>Until (exclusive)</span><input aria-label="Range end" type="date" min={rangeStart || getTodayIsoInTimezone(activeCalProp.timezone)} value={rangeEnd} onChange={e=>setRangeEnd(e.target.value)} className="block border border-wh-border rounded-lg px-3 py-2"/></label>
+                {[false,true].map(available=><button key={String(available)} type="button" disabled={rangeBusy || !rangeStart || !rangeEnd || rangeEnd<=rangeStart} className="px-4 py-2 rounded-full border border-wh-border text-xs font-semibold disabled:opacity-40" onClick={async()=>{setRangeBusy(true);try{await setInventoryRange(activeCalProp.id,rangeStart,rangeEnd,available);}catch{pushToast('Unable to update dates','error');}finally{setRangeBusy(false);}}}>{available?'Unblock range':'Block range'}</button>)}
+                <p className="w-full text-xs text-wh-muted">Existing reservations are protected. Unblocking removes manual daily blocks only.</p>
+              </form>}
               <div className="border border-wh-border rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <button
@@ -745,7 +758,8 @@ export default function HostDashboardPage() {
                   <span className="font-semibold text-sm text-wh-navy">{monthTitle}</span>
                   <button
                     type="button"
-                    onClick={() => setCalMonthOffset((m) => m + 1)}
+                    disabled={calMonthOffset>=12}
+                    onClick={() => setCalMonthOffset((m) => Math.min(12,m + 1))}
                     className="w-9 h-9 rounded-full border border-wh-border flex items-center justify-center cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -767,6 +781,7 @@ export default function HostDashboardPage() {
                       <button
                         key={cell.iso}
                         type="button"
+                        disabled={!bookedRes && cell.iso<getTodayIsoInTimezone(activeCalProp.timezone)}
                         onClick={() => {
                           if (bookedRes) {
                             setSelectedBookedRes(bookedRes);
@@ -824,54 +839,26 @@ export default function HostDashboardPage() {
 
           {section === 'analytics' && (
             <div className="space-y-6">
-              <div>
-                <h2 className="font-serif-display text-2xl font-semibold text-wh-navy">
-                  Performance analytics
-                </h2>
-                <p className="text-xs text-wh-muted mt-1">
-                  Calculated from local reservation records. {t('collectedRevenueZeroNote')}
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><h2 className="font-serif-display text-2xl font-semibold text-wh-navy">Performance analytics</h2><p className="text-xs text-wh-muted">Current portfolio · selected calendar month · reservation quotes, not collected revenue.</p></div>
+                <label className="text-xs font-semibold">Report month <input aria-label="Report month" type="month" min="2000-01" max="2100-12" value={reportMonth} onChange={e=>setReportMonth(e.target.value)} className="ms-2 border border-wh-border rounded-xl px-3 py-2"/></label>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-2xl border border-wh-border p-5">
-                  <div className="text-xs text-wh-muted">{t('reservationValueLabel')}</div>
-                  <div className="text-2xl font-bold text-wh-navy tabular-nums mt-1">
-                    {formatPrice(analytics.reservationValueMinor, 'USD')}
-                  </div>
+              {report && <>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {[['Booked nights',report.booked],['Calendar capacity',report.capacity],['Calendar occupancy',report.occupancy+'%']].map(([label,value])=><div key={label} className="rounded-2xl border border-wh-border p-4"><p className="text-xs text-wh-muted">{label}</p><p className="text-2xl font-bold text-wh-navy tabular-nums">{value}</p></div>)}
                 </div>
-                <div className="rounded-2xl border border-wh-border p-5">
-                  <div className="text-xs text-wh-muted">{t('collectedRevenueLabel')}</div>
-                  <div className="text-2xl font-bold text-wh-navy tabular-nums mt-1">
-                    {formatPrice(analytics.collectedRevenueMinor, 'USD')}
-                  </div>
+                <p className="text-xs text-wh-muted">Occupancy uses all calendar nights for the current non-archived portfolio, including manually blocked nights. Historical inventory changes are not reconstructed.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {report.currencies.map(row=><div key={row.currency} className="rounded-2xl border border-wh-border p-4 space-y-1"><p className="text-xs font-semibold">{row.currency} · {row.arrivals} arrivals</p><p className="text-xl font-bold text-wh-navy">{nativeMoney(row.quoteMinor,row.currency)}</p><p className="text-xs text-wh-muted">Check-in quote value excluding tax/service fee · avg booked rate {nativeMoney(row.averageNightlyMinor,row.currency)}</p></div>)}
+                  {!report.currencies.length && <p className="text-sm text-wh-muted">No accepted, confirmed or completed stays in this month.</p>}
                 </div>
-              </div>
-              <div className="border border-wh-border rounded-2xl overflow-x-auto">
-                <table className="w-full text-start text-sm">
-                  <thead className="bg-wh-cream text-xs text-wh-muted border-b border-wh-border">
-                    <tr>
-                      <th className="py-3 px-4 text-start">Property</th>
-                      <th className="py-3 px-4 text-end">Reservations</th>
-                      <th className="py-3 px-4 text-end">Booked nights</th>
-                      <th className="py-3 px-4 text-end">Occupancy</th>
-                      <th className="py-3 px-4 text-end">Quote value</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-wh-border tabular-nums">
-                    {analytics.perProperty.map((row) => (
-                      <tr key={row.propertyId}>
-                        <td className="py-3 px-4 font-medium text-wh-navy">{row.title}</td>
-                        <td className="py-3 px-4 text-end">{row.reservationsCount}</td>
-                        <td className="py-3 px-4 text-end">{row.nights}</td>
-                        <td className="py-3 px-4 text-end">{row.occupancyPercent}%</td>
-                        <td className="py-3 px-4 text-end font-semibold">
-                          {formatPrice(row.revenueMinor, 'USD')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                <div className="flex flex-wrap gap-2 justify-end">
+                  <button type="button" onClick={()=>downloadCsv('wonderhost-occupancy-'+reportMonth+'.csv',safeCsv([['Property','Status','Booked nights','Calendar nights','Occupancy %','Arrivals','Departures'],...report.rows.map(r=>[r.title,r.status,r.bookedNights,r.calendarNights,r.occupancy,r.arrivals,r.departures])]))} className="px-4 py-2 rounded-full border border-wh-border text-xs font-semibold">Export occupancy CSV</button>
+                  <button type="button" onClick={()=>downloadCsv('wonderhost-reservations-'+reportMonth+'.csv',reservationCsv(report.reservations))} className="px-4 py-2 rounded-full border border-wh-border text-xs font-semibold">Export monthly reservations CSV</button>
+                </div>
+                <div className="border border-wh-border rounded-2xl overflow-x-auto"><table className="w-full text-start text-sm"><thead className="bg-wh-cream text-xs text-wh-muted"><tr>{['Property','Booked nights','Occupancy','Arrivals','Departures'].map(h=><th key={h} className="py-3 px-4 text-start">{h}</th>)}</tr></thead><tbody className="divide-y divide-wh-border tabular-nums">{report.rows.map(r=><tr key={r.propertyId}><td className="py-3 px-4 font-medium">{r.title}</td><td className="py-3 px-4">{r.bookedNights} / {r.calendarNights}</td><td className="py-3 px-4">{r.occupancy}%</td><td className="py-3 px-4">{r.arrivals}</td><td className="py-3 px-4">{r.departures}</td></tr>)}</tbody></table></div>
+                <p className="text-xs text-wh-muted">{t('collectedRevenueZeroNote')} Rates are weighted by overlapping stay nights; no currency conversion is used in this report.</p>
+              </>}
             </div>
           )}
 
