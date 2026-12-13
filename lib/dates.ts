@@ -73,7 +73,7 @@ export function getUnavailableNightsSet(
     if (excludeReservationId && r.id === excludeReservationId) continue;
     if (
       r.propertyId === propertyId &&
-      (r.status === 'accepted' || r.status === 'confirmed' || r.status === 'pending')
+      (r.status === 'accepted' || r.status === 'confirmed')
     ) {
       for (const n of eachNight(r.checkIn, r.checkOut)) {
         set.add(n);

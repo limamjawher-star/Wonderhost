@@ -86,13 +86,12 @@ export type PropertyOverride = Partial<
     | 'wifiMbps'
     | 'workspaceDetails'
     | 'seasonalRates'
-    | 'specialOffer'
     | 'selected'
     | 'status'
     | 'rejectionReason'
     | 'moderationNote'
   >
->;
+> & { specialOffer?: Property['specialOffer'] | null };
 
 export const SEED_USERS: UserAccount[] = [
   {
@@ -1113,7 +1112,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       bio: string;
       languages?: string[];
     }): Host | null => {
-      if (appMode !== 'demo' || !user) return null;
+      if (appMode !== 'demo' || !user || user.status === 'suspended') return null;
       if (user.hostId) {
         const existing = hosts.find((h) => h.id === user.hostId);
         if (existing) return existing;
@@ -1219,7 +1218,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ...p,
             ...ov,
             specialOffer:
-              Object.prototype.hasOwnProperty.call(ov, 'specialOffer') ? ov.specialOffer : p.specialOffer,
+              Object.prototype.hasOwnProperty.call(ov, 'specialOffer') ? ov.specialOffer ?? undefined : p.specialOffer,
             seasonalRates:
               ov.seasonalRates !== undefined ? ov.seasonalRates : p.seasonalRates,
           }
@@ -1249,7 +1248,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         pushToast('Connected host onboarding API submission is required in connected mode.', 'info');
         return false;
       }
-      if (!ownsHost(user, newProp.hostId) || !validateSeasonalRates(newProp.seasonalRates ?? [])) return false;
+      if (!ownsHost(user, newProp.hostId) || !hosts.some((h) => h.id === newProp.hostId && h.status !== 'suspended') || !validateSeasonalRates(newProp.seasonalRates ?? [])) return false;
       const nextStatus: PropertyStatus =
         newProp.status === 'draft'
           ? 'draft'
@@ -1297,7 +1296,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     },
-    [addAuditEntry, appMode, platformSettings.requireListingApproval, pushNotification, pushToast, user]
+    [addAuditEntry, appMode, hosts, platformSettings.requireListingApproval, pushNotification, pushToast, user]
   );
 
   const updatePropertyOverride = useCallback(
