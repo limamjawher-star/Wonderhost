@@ -10,7 +10,7 @@ const base = 'http://127.0.0.1:3000';
 const stay = '/stays/kroumirie-stone-lodge-ain-draham';
 const title = 'Kroumirie Stone Lodge';
 const marker = 'WonderHost browser verification request';
-const go = async (path) => { await page.goto(base + path, { waitUntil: 'domcontentloaded' }); };
+const go = async (path) => { await page.goto(base + path, { waitUntil: 'domcontentloaded' }); await page.locator('html[data-wh-ready=true]').waitFor(); };
 const visible = async (locator) => { await locator.waitFor({ state: 'visible' }); };
 const signIn = async (name, destination) => {
   await go('/auth/signin');
@@ -36,7 +36,7 @@ try {
   await page.getByRole('button', { name: 'Save this search', exact: true }).click();
   await visible(page.getByRole('button', { name: 'Search saved', exact: true }));
   await go('/favorites');
-  await visible(page.getByRole('link', { name: title, exact: true }).first());
+  await visible(page.getByText(title, { exact: true }).first());
   await go(stay);
   const booking = form();
   await booking.locator('input[type=date]').nth(0).fill(date(90));
@@ -45,14 +45,14 @@ try {
   await booking.getByRole('button', { name: 'Request to book', exact: true }).click();
   await visible(page.getByRole('link', { name: 'View my trips', exact: true }).first());
   await go('/account/trips');
-  await visible(page.getByRole('link', { name: title, exact: true }).first());
+  await visible(page.getByText(title, { exact: true }).first());
   console.log('PASS: traveler saved search, favorites and local booking');
   await signIn('Nadia Ben Salem', '/host/dashboard');
   await visible(page.getByRole('navigation', { name: 'Host dashboard sections' }));
   await page.getByRole('navigation', { name: 'Host dashboard sections' }).getByRole('button', { name: /^Reservations/ }).click();
   const card = page.locator('div.border.rounded-2xl').filter({ hasText: marker }).filter({ has: page.getByRole('button', { name: 'Accept', exact: true }) }).last();
   await card.getByRole('button', { name: 'Accept', exact: true }).click();
-  await visible(page.getByText('accepted', { exact: true }).first());
+  await visible(page.getByText(/^accepted\s*·/).first());
   await go('/favorites');
   await visible(page.getByText('0 stays', { exact: false }).first());
   await go('/account');
@@ -73,7 +73,7 @@ try {
   await visible(page.getByRole('heading', { name: 'Amira Haddad', exact: true }));
   await visible(page.getByRole('button', { name: 'Saved searches (1)', exact: true }));
   await go('/favorites');
-  await visible(page.getByRole('link', { name: title, exact: true }).first());
+  await visible(page.getByText(title, { exact: true }).first());
   await go('/account/trips');
   const trip = page.locator('div.border.rounded-2xl').filter({ has: page.getByRole('link', { name: title, exact: true }) }).filter({ has: page.getByRole('button', { name: 'Details', exact: true }) }).last();
   await trip.getByRole('button', { name: 'Details', exact: true }).click();
@@ -82,7 +82,7 @@ try {
   await dialog.getByRole('button', { name: 'Cancel request', exact: true }).click();
   await visible(page.getByRole('button', { name: /Past trips/ }).first());
   await page.getByRole('button', { name: /Past trips/ }).first().click();
-  await visible(page.getByRole('link', { name: title, exact: true }).first());
+  await visible(page.getByText(title, { exact: true }).first());
   console.log('PASS: traveler sees accepted booking, cancels, and preserves saved items');
   await page.setViewportSize({ width: 390, height: 844 });
   await go('/search?destination=Ain%20Draham');

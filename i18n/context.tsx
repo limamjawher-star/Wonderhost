@@ -675,6 +675,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [locale]);
 
+  useEffect(() => { document.documentElement.dataset.whReady = hydrated ? 'true' : 'false'; }, [hydrated]);
+
   const setLocale = useCallback(
     (loc: Locale) => {
       setLocaleState(loc);
