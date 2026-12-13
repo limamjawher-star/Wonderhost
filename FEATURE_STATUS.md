@@ -18,3 +18,7 @@
 | Messaging inbox, notifications & realtime updates | **Planned** | PostgreSQL tables (`conversations`, `messages`, `notifications`) created in migration `0006`; realtime UI integration scheduled for Phase 2B. |
 | Payments, payouts & host Pro subscription billing | **Not implemented** | Billing is strictly inactive ($0 budget). Provisional prices stored in `config/platform.ts` and `subscription_plans` (`billing_active = false`). |
 | Email notifications & iCal calendar sync | **Planned** | Requires external email provider and scheduled sync workers in a later phase. |
+
+## Phase 3 recovery — 2026-12-13
+
+The saved repository includes local registration, seasonal rates, local review eligibility, notifications, photo ordering and IndexedDB helpers. These are implemented locally, not certified as multi-user services. Recovery changes enforce a 365-night maximum, valid guest counts, currency-aware price search, minimum stays and occupied-night blocking safeguards; consolidate generated duplicate routes; restore the correct host storefront and update customer-facing preview terminology. Regression tests added. Hosted database, payments, email and real cross-device isolation remain unverified/inactive. See GitHub Actions for actual check results; browser workflows still require verification.

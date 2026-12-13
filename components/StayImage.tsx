@@ -72,7 +72,8 @@ export function StayImage({
   className = '',
   sizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw',
 }: StayImageProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc === src;
 
   return (
     <div
@@ -91,7 +92,7 @@ export function StayImage({
           priority={priority}
           sizes={sizes}
           referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(src)}
           className="object-cover object-center transition-transform duration-300"
         />
       ) : (
@@ -100,7 +101,7 @@ export function StayImage({
           alt={alt}
           loading={priority ? 'eager' : 'lazy'}
           referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(src)}
           className="w-full h-full object-cover object-center transition-transform duration-300"
         />
       )}

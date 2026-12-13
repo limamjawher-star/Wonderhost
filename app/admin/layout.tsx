@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Admin Console (Local Demo)',
+  title: 'Admin Console',
   robots: { index: false, follow: false },
 };
 

@@ -4,28 +4,28 @@ import Link from 'next/link';
 const LEGAL_COPY: Record<string, { title: string; summary: string; sections: string[] }> = {
   privacy: {
     title: 'Privacy Policy',
-    summary: 'Draft template for WonderHost demo marketplace.',
+    summary: 'Draft template for the WonderHost preview.',
     sections: [
-      'This local demonstration stores preferences (language, currency), favorites, saved searches, and demo reservation requests exclusively in your browser localStorage.',
-      'No personal data is transmitted to external analytics, payment processors, or third-party servers.',
-      'Do not enter sensitive identity documents or real payment card numbers into any demo form.',
+      'This preview stores preferences, favorites, saved searches, account records and sample reservation requests in your browser using local storage and IndexedDB.',
+      'Payments and external account services are inactive. External image, map and font providers may receive normal network request information when their resources are loaded.',
+      'Do not enter sensitive identity documents or real payment card numbers into any preview form.',
     ],
   },
   terms: {
     title: 'Terms of Service',
-    summary: 'Draft template for WonderHost demo marketplace.',
+    summary: 'Draft template for the WonderHost preview.',
     sections: [
-      'All listings, hosts, guest reviews, prices, and booking requests displayed on WonderHost are fictional demo records.',
-      'Submitting a "Request to book" creates a local demo request only and does not form a binding hospitality contract or process any payment.',
+      'The supplied sample listings, host profiles, reviews and prices are fictional. Locally created records are stored on this device only and do not represent live marketplace offers.',
+      'Submitting a "Request to book" creates a local request only and does not form a binding hospitality contract or process any payment.',
       'Provisional host subscription pricing is displayed for evaluation only; billing is inactive.',
     ],
   },
   cookies: {
     title: 'Cookie & Local Storage Policy',
-    summary: 'Draft template for WonderHost demo marketplace.',
+    summary: 'Draft template for the WonderHost preview.',
     sections: [
-      'WonderHost uses browser localStorage keys (wh_locale_v1, wh_currency_v1, wh_favorites_v1, wh_demo_reservations_v1) to persist your demo experience across reloads.',
-      'You can clear all saved demo state at any time using your browser site-data settings.',
+      'WonderHost uses browser local storage and IndexedDB to preserve your preferences and local workspace records across reloads.',
+      'You can clear saved local records at any time using your browser site-data settings.',
     ],
   },
 };
