@@ -16,3 +16,9 @@ console.log('Repository locked packages:', Object.keys(lock.packages).length);
 console.log('Tracked source files:', code.length);
 console.log('Tracked public asset bytes:', files.filter(p => p.startsWith('public/')).reduce((n,p)=>n+statSync(p).size,0));
 console.log('PASS: dependency and asset references checked across tracked source');
+
+assert.ok(!code.some(p=>readFileSync(p,'utf8').includes('next/font/'+'google')), 'Remote Google font compilation is prohibited');
+for (const p of files.filter(p=>p.startsWith('app/fonts/') && p.endsWith('.woff2'))) assert.equal(readFileSync(p).subarray(0,4).toString(),'wOF2', 'Invalid WOFF2: '+p);
+assert.equal(files.filter(p=>p.startsWith('app/fonts/') && p.endsWith('.woff2')).length,11);
+assert.ok(files.includes('app/fonts/cormorant-garamond-LICENSE.txt') && files.includes('app/fonts/manrope-LICENSE.txt'));
+console.log('PASS: self-hosted variable font assets and licenses present; no remote font compilation');

@@ -10,3 +10,6 @@ Hosted migration records are in supabase/hosted; the original eight bootstrap mi
 
 ## Netlify deployment
 The user reports a Netlify deployment. Its URL and deployed commit remain unverified. Link the Wonderhost Git repository to main, use the Next.js adapter and `bun run build`, and set the documented NEXT_PUBLIC variables before building. Verify `/api/health` returns connected mode, configured Supabase, and inactive payments. Keep indexing disabled during certification.
+
+## Reproducible Netlify builds
+The failed Netlify deployment used Bun 1.3.12, which ignored lockfile v2, and failed in Next's remote font loader. Netlify and CI are pinned to verified Bun 1.4.5; frozen installs must pass. Cormorant Garamond and Manrope normal variable WOFF2 subsets are locally bundled from Fontsource commit fa8c73271b90ac671cdbeb4524a934487d6a3efa with their OFL licenses. No Google font fetch at build or runtime. If Netlify retains a conflicting dashboard build version, set BUN_VERSION=1.4.5 and BUN_FLAGS=--frozen-lockfile there and retry with cleared cache. No Supabase settings changed.

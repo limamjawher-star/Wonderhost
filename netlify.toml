@@ -1,7 +1,11 @@
 # Public build-time settings only. Never add server secrets to this file.
 [build]
-  command = "bun run build"
+  command = "bun install --frozen-lockfile && bun run build"
   publish = ".next"
+
+[build.environment]
+  BUN_VERSION = "1.4.5"
+  BUN_FLAGS = "--frozen-lockfile"
 
 [context.production.environment]
   NEXT_PUBLIC_APP_MODE = "connected"

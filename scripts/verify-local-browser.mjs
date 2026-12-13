@@ -25,6 +25,9 @@ const date = (offset) => {
 const form = () => page.locator('form').filter({ has: page.locator('input[type=date]') }).filter({ has: page.getByRole('button', { name: 'Request to book', exact: true }) }).filter({ visible: true }).first();
 try {
   await go('/admin');
+  const loaded=await page.evaluate(async()=>{const a=await document.fonts.load('600 24px "Cormorant Garamond Variable"','WonderHost');const b=await document.fonts.load('500 16px "Manrope Variable"','WonderHost');return a.length>0 && b.length>0 && [...a,...b].every(f=>f.status==='loaded');});
+  assert.ok(loaded,'Self-hosted typefaces did not load');
+  console.log('PASS: both self-hosted font families loaded in browser');
   await visible(page.getByRole('heading', { name: 'Administrator access restricted' }));
   await signIn('Amira Haddad', '/account');
   await visible(page.getByRole('heading', { name: 'Amira Haddad', exact: true }));
