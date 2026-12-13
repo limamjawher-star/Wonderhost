@@ -20,3 +20,20 @@ jobs:
       - run: bunx --no-install tsc --noEmit
       - run: bun test lib/marketplace.test.ts lib/phase2a.test.ts lib/phase3.test.ts
       - run: bun run build
+      - name: Production server smoke test
+        run: |
+          set -euo pipefail
+          bun run start -- --hostname 127.0.0.1 --port 3000 > /tmp/wonderhost-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat /tmp/wonderhost-server.log' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health > /tmp/wonderhost-health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"mode":"demo"' /tmp/wonderhost-health.json
+          for route in / /search /stays/cedar-peak-chalet-ain-draham /hosts/nadia-ben-salem /host /host/onboarding /host/dashboard /account /account/trips /admin /favorites /auth/signin /legal/privacy /status; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000$route")
+            echo "$route: $code"
+            test "$code" = 200
+          done
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/reservations)" = 503
