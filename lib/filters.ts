@@ -6,7 +6,8 @@ import type {
   PropertyCategory,
   Reservation,
 } from '@/data/types';
-import { diffNights, hasBlockedOverlap } from './dates';
+import { diffNights, getTodayIsoInTimezone, hasBlockedOverlap, MAX_STAY_NIGHTS } from './dates';
+import { convertMinorUnits } from './currency';
 import { getEffectiveNightlyMinor } from './pricing';
 
 export type SortOption =
@@ -130,29 +131,27 @@ export function filterProperties(
   blockedDates: BlockedDate[] = [],
   reservations: Reservation[] = []
 ): Property[] {
-  const destQuery = filters.destination.trim().toLowerCase();
+  const destinationTerms = filters.destination.toLowerCase().split(',').map((term) => term.trim()).filter(Boolean);
   const requestedGuests = Math.max(
     filters.minGuests,
     filters.adults + filters.children
   );
-  const hasValidDateRange =
-    Boolean(filters.checkIn) &&
-    Boolean(filters.checkOut) &&
-    diffNights(filters.checkIn, filters.checkOut) > 0;
+  const hasDateRange = Boolean(filters.checkIn) && Boolean(filters.checkOut);
+  const requestedNights = hasDateRange ? diffNights(filters.checkIn, filters.checkOut) : 0;
 
   return properties.filter((p) => {
     if (p.status !== 'published') return false;
 
-    if (destQuery) {
+    if (destinationTerms.length) {
       const hay = `${p.city} ${p.region} ${p.country} ${p.title}`.toLowerCase();
-      if (!hay.includes(destQuery)) return false;
+      if (!destinationTerms.every((term) => hay.includes(term))) return false;
     }
 
     if (filters.category !== 'all' && p.category !== filters.category) return false;
     if (filters.experience && !p.experienceTags.includes(filters.experience)) return false;
     if (filters.selectOnly && !p.selected) return false;
 
-    const effectiveUsd = getEffectiveNightlyMinor(p) / 100;
+    const effectiveUsd = convertMinorUnits(getEffectiveNightlyMinor(p), p.currencyCode, 'USD') / 100;
     if (filters.minPriceUsd !== null && effectiveUsd < filters.minPriceUsd) return false;
     if (filters.maxPriceUsd !== null && effectiveUsd > filters.maxPriceUsd) return false;
 
@@ -168,7 +167,8 @@ export function filterProperties(
     if (filters.instantBookOnly && !p.instantBook) return false;
     if (filters.accessibleOnly && p.accessibilityFeatures.length === 0) return false;
 
-    if (hasValidDateRange) {
+    if (hasDateRange) {
+      if (requestedNights <= 0 || requestedNights > MAX_STAY_NIGHTS || requestedNights < p.minStayNights || filters.checkIn < getTodayIsoInTimezone(p.timezone)) return false;
       if (hasBlockedOverlap(p.id, filters.checkIn, filters.checkOut, blockedDates, reservations)) {
         return false;
       }
@@ -182,9 +182,9 @@ export function sortProperties(properties: Property[], sort: SortOption): Proper
   const copy = [...properties];
   switch (sort) {
     case 'price_asc':
-      return copy.sort((a, b) => getEffectiveNightlyMinor(a) - getEffectiveNightlyMinor(b));
+      return copy.sort((a, b) => convertMinorUnits(getEffectiveNightlyMinor(a), a.currencyCode, 'USD') - convertMinorUnits(getEffectiveNightlyMinor(b), b.currencyCode, 'USD'));
     case 'price_desc':
-      return copy.sort((a, b) => getEffectiveNightlyMinor(b) - getEffectiveNightlyMinor(a));
+      return copy.sort((a, b) => convertMinorUnits(getEffectiveNightlyMinor(b), b.currencyCode, 'USD') - convertMinorUnits(getEffectiveNightlyMinor(a), a.currencyCode, 'USD'));
     case 'rating_desc':
       return copy.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
     case 'newest':

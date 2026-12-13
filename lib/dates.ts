@@ -42,9 +42,11 @@ export function isPastDate(dateIso: string, todayIso: string): boolean {
   return dateIso < todayIso;
 }
 
+export const MAX_STAY_NIGHTS = 365;
+
 export function eachNight(checkIn: string, checkOut: string): string[] {
   const nights = diffNights(checkIn, checkOut);
-  if (nights <= 0 || nights > 365) return [];
+  if (nights <= 0 || nights > MAX_STAY_NIGHTS) return [];
   const start = parseIsoDateUtc(checkIn);
   if (!start) return [];
   const list: string[] = [];

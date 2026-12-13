@@ -205,6 +205,7 @@ export interface Dictionary {
   errPastDate: string;
   errCheckOutBeforeIn: string;
   errMinStay: string;
+  errMaxStay: string;
   errMaxGuests: string;
   errDatesUnavailable: string;
   minStayNote: string;
@@ -492,6 +493,7 @@ const en: Dictionary = {
   errPastDate: 'Check-in cannot be in the past.',
   errCheckOutBeforeIn: 'Check-out must be at least 1 night after check-in.',
   errMinStay: 'This property requires a minimum stay of {nights} nights.',
+  errMaxStay: 'A stay cannot exceed {nights} nights.',
   errMaxGuests: 'This stay accommodates up to {max} guests (excluding infants).',
   errDatesUnavailable: 'Selected dates include unavailable or blocked nights.',
   minStayNote: 'Minimum stay: {nights} nights',
@@ -775,6 +777,7 @@ const fr: Dictionary = {
   errPastDate: 'La date d’arrivée ne peut pas être passée.',
   errCheckOutBeforeIn: 'Le départ doit être au moins 1 nuit après l’arrivée.',
   errMinStay: 'Ce logement exige un séjour minimum de {nights} nuits.',
+  errMaxStay: 'Un séjour ne peut pas dépasser {nights} nuits.',
   errMaxGuests: 'Ce logement accueille au maximum {max} voyageurs (hors bébés).',
   errDatesUnavailable: 'Les dates choisies incluent des nuits indisponibles.',
   minStayNote: 'Séjour minimum : {nights} nuits',
@@ -1058,6 +1061,7 @@ const ar: Dictionary = {
   errPastDate: 'لا يمكن أن يكون تاريخ الوصول في الماضي.',
   errCheckOutBeforeIn: 'يجب أن يكون المغادرة بعد ليلة واحدة على الأقل.',
   errMinStay: 'يتطلب هذا العقار إقامة لا تقل عن {nights} ليالٍ.',
+  errMaxStay: 'لا يمكن أن تتجاوز الإقامة {nights} ليلة.',
   errMaxGuests: 'يتسع هذا المكان بحد أقصى لـ {max} ضيوف.',
   errDatesUnavailable: 'التواريخ المختارة تشمل ليالي غير متاحة.',
   minStayNote: 'الحد الأدنى للإقامة: {nights} ليالٍ',
