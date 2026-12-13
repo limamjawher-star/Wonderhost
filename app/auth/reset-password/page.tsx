@@ -31,7 +31,7 @@ export default function ResetPasswordPage() {
     }
 
     if (mode !== 'connected') {
-      setError('Password update requires connected Supabase mode.');
+      setError('Password recovery is not available in this workspace.');
       return;
     }
 
@@ -65,7 +65,7 @@ export default function ResetPasswordPage() {
           <span>
             {mode === 'connected'
               ? 'Choose a new password for your WonderHost account.'
-              : 'Demonstration mode active: real password reset emails require Supabase configuration.'}
+              : 'Password recovery by email is not available in this workspace.'}
           </span>
         </div>
 

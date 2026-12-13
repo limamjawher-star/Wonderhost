@@ -218,6 +218,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
         return t('errCheckOutBeforeIn');
       case 'MIN_STAY':
         return t('errMinStay', { nights: quoteResult.meta?.minNights ?? property.minStayNights });
+      case 'MAX_STAY':
+        return t('errMaxStay', { nights: quoteResult.meta?.maxNights ?? 365 });
       case 'MAX_GUESTS':
         return t('errMaxGuests', { max: quoteResult.meta?.maxGuests ?? property.maxGuests });
       case 'DATES_UNAVAILABLE':
@@ -270,6 +272,8 @@ export function PropertyDetailClient({ slug }: { slug: string }) {
             return t('errCheckOutBeforeIn');
           case 'MIN_STAY':
             return t('errMinStay', { nights: property.minStayNights });
+          case 'MAX_STAY':
+            return t('errMaxStay', { nights: q.meta?.maxNights ?? 365 });
           case 'MAX_GUESTS':
             return t('errMaxGuests', { max: property.maxGuests });
           case 'DATES_UNAVAILABLE':

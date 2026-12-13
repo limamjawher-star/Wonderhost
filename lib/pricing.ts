@@ -1,12 +1,13 @@
 import { PRICING_FEES } from '@/config/platform';
 import type { BlockedDate, CurrencyCode, Property, Reservation } from '@/data/types';
-import { eachNight, diffNights, getTodayIsoInTimezone, hasBlockedOverlap, isPastDate } from './dates';
+import { eachNight, diffNights, getTodayIsoInTimezone, hasBlockedOverlap, isPastDate, MAX_STAY_NIGHTS } from './dates';
 
 export type BookingValidationErrorCode =
   | 'SELECT_DATES'
   | 'PAST_DATE'
   | 'CHECKOUT_BEFORE_IN'
   | 'MIN_STAY'
+  | 'MAX_STAY'
   | 'MAX_GUESTS'
   | 'DATES_UNAVAILABLE';
 
@@ -29,7 +30,7 @@ export type StayQuoteResult =
   | {
       ok: false;
       errorCode: BookingValidationErrorCode;
-      meta?: { minNights?: number; maxGuests?: number };
+      meta?: { minNights?: number; maxGuests?: number; maxNights?: number };
     };
 
 export function getNightlyRateForDate(property: Property, dateIso: string): number {
@@ -75,6 +76,10 @@ export function calculateStayQuote(params: {
     return { ok: false, errorCode: 'CHECKOUT_BEFORE_IN' };
   }
 
+  if (nights > MAX_STAY_NIGHTS) {
+    return { ok: false, errorCode: 'MAX_STAY', meta: { maxNights: MAX_STAY_NIGHTS } };
+  }
+
   if (nights < property.minStayNights) {
     return {
       ok: false,
@@ -84,7 +89,7 @@ export function calculateStayQuote(params: {
   }
 
   const guestCount = adults + children;
-  if (guestCount < 1 || guestCount > property.maxGuests) {
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0 || guestCount > property.maxGuests) {
     return {
       ok: false,
       errorCode: 'MAX_GUESTS',

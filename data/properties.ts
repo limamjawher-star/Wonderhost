@@ -89,35 +89,35 @@ const HANDWRITTEN_DESCRIPTIONS: Record<string, string> = {
   'prop-1':
     'Set high among cork-oak and Atlas cedar ridges above Ain Draham, Cedar Peak Chalet pairs hand-dressed mountain stone with soaring timber ceilings and wide triple-glazed views over the Kroumirie valley. Mornings begin on the sheltered terrace with mountain mist lifting off the pines, followed by fireside evenings inside the hearth room. (Sample property listing.)',
   'prop-2':
-    'Designed around a pitched Nordic-inspired timber frame, Oak Ridge A-Frame sits in a quiet clearing ten minutes from Ain Draham village. Floor-to-ceiling windows flood the loft bedroom and oak dining table with soft forest light while dedicated fiber internet supports seamless remote work. (Fictional demo property.)',
+    'Designed around a pitched Nordic-inspired timber frame, Oak Ridge A-Frame sits in a quiet clearing ten minutes from Ain Draham village. Floor-to-ceiling windows flood the loft bedroom and oak dining table with soft forest light while dedicated fiber internet supports seamless remote work. (Sample property.)',
   'prop-3':
-    'Kroumirie Stone Lodge restores a classic mountain residence with thick thermal stone walls, wool Berber carpets, a wood-burning stove, and an outdoor dining pergola shaded by walnut trees. Ideal for extended family gatherings or brisk autumn hiking retreats. (Fictional demo property.)',
+    'Kroumirie Stone Lodge restores a classic mountain residence with thick thermal stone walls, wool Berber carpets, a wood-burning stove, and an outdoor dining pergola shaded by walnut trees. Ideal for extended family gatherings or brisk autumn hiking retreats. (Sample property.)',
   'prop-4':
-    'Perched above Tabarka’s coral coves, Coral Bay Cliff Apartment opens onto a generous sea-facing balcony where fishing boats drift past the Genoese fort at dusk. Inside, crisp white plaster meets warm terracotta tiles and a quiet workspace corner. (Fictional demo property.)',
+    'Perched above Tabarka’s coral coves, Coral Bay Cliff Apartment opens onto a generous sea-facing balcony where fishing boats drift past the Genoese fort at dusk. Inside, crisp white plaster meets warm terracotta tiles and a quiet workspace corner. (Sample property.)',
   'prop-5':
-    'Tucked into a terraced rice-field valley outside Ubud, Bamboo Canopy Villa surrounds a private saltwater lap pool with open-air teak living pavilions and carved limestone bathing courts. Every timber beam was joined locally without interrupting the surrounding jungle canopy. (Fictional demo property.)',
+    'Tucked into a terraced rice-field valley outside Ubud, Bamboo Canopy Villa surrounds a private saltwater lap pool with open-air teak living pavilions and carved limestone bathing courts. Every timber beam was joined locally without interrupting the surrounding jungle canopy. (Sample property.)',
   'prop-6':
-    'Behind a quiet cedar door in the northern Medina, Dar Zellige Courtyard opens into an orange-blossom patio anchored by a heated turquoise plunge pool. Hand-troweled tadelakt walls keep suites naturally cool through midday before rooftop dining under Marrakech stars. (Fictional demo property.)',
+    'Behind a quiet cedar door in the northern Medina, Dar Zellige Courtyard opens into an orange-blossom patio anchored by a heated turquoise plunge pool. Hand-troweled tadelakt walls keep suites naturally cool through midday before rooftop dining under Marrakech stars. (Sample property.)',
   'prop-7':
-    'Carved directly into the volcanic cliffside of Oia, Caldera Limestone Villa frames uninterrupted Aegean horizons from a heated infinity terrace. Sun-bleached arches, linen daybeds, and hushed stone bedrooms create an unhurried sanctuary high above the sea. (Fictional demo property.)',
+    'Carved directly into the volcanic cliffside of Oia, Caldera Limestone Villa frames uninterrupted Aegean horizons from a heated infinity terrace. Sun-bleached arches, linen daybeds, and hushed stone bedrooms create an unhurried sanctuary high above the sea. (Sample property.)',
   'prop-8':
-    'Occupying the top floor of a Pombaline townhouse in Príncipe Real, Botanical Loft overlooks Lisbon’s terracotta rooftops and century-old cedar canopies. High shutters, herringbone oak floors, and an ergonomic desk make it effortless for long creative stays. (Fictional demo property.)',
+    'Occupying the top floor of a Pombaline townhouse in Príncipe Real, Botanical Loft overlooks Lisbon’s terracotta rooftops and century-old cedar canopies. High shutters, herringbone oak floors, and an ergonomic desk make it effortless for long creative stays. (Sample property.)',
   'prop-9':
-    'Teak Horizon Pavilion sits steps from white Andaman sand on Phuket’s quiet northwestern headland. Pocket sliding doors erase the boundary between the linen salon and palm-lined beach terrace, complete with shaded yoga deck and chef kitchen. (Fictional demo property.)',
+    'Teak Horizon Pavilion sits steps from white Andaman sand on Phuket’s quiet northwestern headland. Pocket sliding doors erase the boundary between the linen salon and palm-lined beach terrace, complete with shaded yoga deck and chef kitchen. (Sample property.)',
   'prop-10':
-    'In the car-free upper hamlet above Verbier, Larch Timber Chalet blends aged alpine larch with crisp Swiss minimalism. After mountain trails or winter ski runs, unwind in the cedar sauna or read beside the panoramic valley hearth. (Fictional demo property.)',
+    'In the car-free upper hamlet above Verbier, Larch Timber Chalet blends aged alpine larch with crisp Swiss minimalism. After mountain trails or winter ski runs, unwind in the cedar sauna or read beside the panoramic valley hearth. (Sample property.)',
   'prop-11':
-    'Hewn into honey-colored volcanic tuff in Uchisar, Pigeon Valley Cave Suite reveals soaring vaulted rock chambers softened by Anatolian kilims and custom brass lanterns. Sunrise views from the stone parapet sweep over drifting hot-air balloons. (Fictional demo property.)',
+    'Hewn into honey-colored volcanic tuff in Uchisar, Pigeon Valley Cave Suite reveals soaring vaulted rock chambers softened by Anatolian kilims and custom brass lanterns. Sunrise views from the stone parapet sweep over drifting hot-air balloons. (Sample property.)',
   'prop-12':
-    'Hidden among terraced lemon groves between Ravello and Amalfi, Villa Limonaia captures sweeping Gulf of Salerno light across stone loggias and an infinity plunge terrace. Hand-painted Vietri ceramics anchor a generous Mediterranean kitchen. (Fictional demo property.)',
+    'Hidden among terraced lemon groves between Ravello and Amalfi, Villa Limonaia captures sweeping Gulf of Salerno light across stone loggias and an infinity plunge terrace. Hand-painted Vietri ceramics anchor a generous Mediterranean kitchen. (Sample property.)',
   'prop-13':
-    'Just beyond Tulum’s coastal mangroves, Cenote Limestone Residence balances raw Mayan chukum plaster with warm tzalam woodwork and a private rooftop plunge pool shaded by palms. Designed for barefoot indoor-outdoor rhythms. (Fictional demo property.)',
+    'Just beyond Tulum’s coastal mangroves, Cenote Limestone Residence balances raw Mayan chukum plaster with warm tzalam woodwork and a private rooftop plunge pool shaded by palms. Designed for barefoot indoor-outdoor rhythms. (Sample property.)',
   'prop-14':
-    'Set in a quiet timber machiya lane in eastern Kyoto, Higashiyama Cedar House preserves tatami tea rooms, shoji garden screens, and a deep hinoki cypress soaking tub overlooking a private moss courtyard. (Fictional demo property.)',
+    'Set in a quiet timber machiya lane in eastern Kyoto, Higashiyama Cedar House preserves tatami tea rooms, shoji garden screens, and a deep hinoki cypress soaking tub overlooking a private moss courtyard. (Sample property.)',
   'prop-15':
-    'Surrounded by lavender rows and dry-stone olive terraces in the Luberon, Bastide des Oliviers offers shaded linen pergolas, a heated stone pool, and an airy country kitchen built for long Provençal lunches. (Fictional demo property.)',
+    'Surrounded by lavender rows and dry-stone olive terraces in the Luberon, Bastide des Oliviers offers shaded linen pergolas, a heated stone pool, and an airy country kitchen built for long Provençal lunches. (Sample property.)',
   'prop-16':
-    'Beside a misty loch inlet in Glencoe, Lochside Stone Cabin pairs thick granite masonry and a cast-iron wood stove with deep wool armchairs facing sweeping Highland ridges. (Fictional demo property.)',
+    'Beside a misty loch inlet in Glencoe, Lochside Stone Cabin pairs thick granite masonry and a cast-iron wood stove with deep wool armchairs facing sweeping Highland ridges. (Sample property.)',
 };
 
 interface CompactSeedRow {

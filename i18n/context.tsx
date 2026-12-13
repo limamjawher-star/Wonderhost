@@ -37,6 +37,7 @@ import type {
   UserRole,
 } from '@/data/types';
 import { formatMoney } from '@/lib/currency';
+import { parseIsoDateUtc } from '@/lib/dates';
 import { type AppOperatingMode, getEnvValidation } from '@/lib/env';
 import { idbGetRecord, idbSetRecord } from '@/lib/indexeddb';
 import { requiresReReviewOnMaterialEdit } from '@/lib/lifecycle';
@@ -1478,7 +1479,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleBlockedDate = useCallback(
     (propertyId: string, date: string, reason = 'Host block') => {
-      if (appMode !== 'demo') return;
+      if (appMode !== 'demo' || !parseIsoDateUtc(date)) return;
+      const occupied = reservations.some((r) => r.propertyId === propertyId && (r.status === 'accepted' || r.status === 'confirmed') && r.checkIn <= date && date < r.checkOut);
+      if (occupied && !blockedDates.some((b) => b.propertyId === propertyId && b.date === date)) {
+        pushToast('This night already belongs to an accepted reservation.', 'error');
+        return;
+      }
       setBlockedDates((prev) => {
         const exists = prev.some((b) => b.propertyId === propertyId && b.date === date);
         const next = exists
@@ -1488,7 +1494,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [appMode]
+    [appMode, blockedDates, reservations, pushToast]
   );
 
   const addReview = useCallback(

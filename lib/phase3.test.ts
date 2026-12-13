@@ -4,6 +4,7 @@ import { SEED_PROPERTIES } from '../data/properties';
 import { SEED_RESERVATIONS } from '../data/reservations';
 import { SEED_REVIEWS } from '../data/reviews';
 import type { Property, Reservation, Review } from '../data/types';
+import { DEFAULT_FILTER_STATE, filterProperties, sortProperties } from './filters';
 import { requiresReReviewOnMaterialEdit } from './lifecycle';
 import { movePhoto, removePhotoAt, setCoverPhoto } from './photos';
 import { calculateStayQuote, getNightlyRateForDate } from './pricing';
@@ -169,4 +170,27 @@ test('material edits to published properties require re-review', () => {
     { title: 'Villa A', categorySlug: 'villa', cityName: 'Tunis', countryName: 'Tunisia', maxGuests: 4 }
   );
   assert.equal(minorOnly, false);
+});
+
+
+test('quotes reject overlong stays and invalid guest counts before calculating prices', () => {
+  const property = SEED_PROPERTIES[0];
+  const input = { property, checkIn: '2027-01-01', checkOut: '2028-01-02', adults: 2, children: 0, blockedDates: [], reservations: [], todayOverride: '2026-12-01' };
+  const result = calculateStayQuote(input);
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.errorCode, 'MAX_STAY');
+  const invalid = calculateStayQuote({ ...input, checkOut: '2027-01-04', adults: 2, children: -1 });
+  assert.equal(invalid.ok, false);
+  const boundary = calculateStayQuote({ ...input, checkOut: '2028-01-01' });
+  assert.equal(boundary.ok, true);
+  if (boundary.ok) assert.ok(boundary.quote.baseSubtotalMinor > 0);
+});
+
+test('destination suggestions and mixed currency pricing match correctly', () => {
+  const p = { ...SEED_PROPERTIES[0], specialOffer: undefined, baseNightlyMinor: 10000, currencyCode: 'USD' as const };
+  const eur = { ...p, id: 'mixed-currency', baseNightlyMinor: 10000, currencyCode: 'EUR' as const };
+  assert.equal(filterProperties([p], { ...DEFAULT_FILTER_STATE, destination: p.city + ', ' + p.country }).length, 1);
+  assert.equal(filterProperties([p], { ...DEFAULT_FILTER_STATE, destination: p.city + ', Invalid country' }).length, 0);
+  assert.deepEqual(sortProperties([eur, p], 'price_asc').map(x => x.id), [p.id, eur.id]);
+  assert.deepEqual(filterProperties([p, eur], { ...DEFAULT_FILTER_STATE, maxPriceUsd: 105 }).map(x => x.id), [p.id]);
 });
