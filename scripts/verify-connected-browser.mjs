@@ -52,6 +52,8 @@ const go=async(p,path)=>{await p.goto(base+path,{waitUntil:'domcontentloaded'});
 const signIn=async role=>{
  const ctx=await browser.newContext({viewport:{width:1440,height:900},locale:'en-US'});
  const p=await ctx.newPage();p.setDefaultTimeout(30000);
+ p.on('pageerror',e=>console.log('Fixture browser exception:',role,e.message.slice(0,300)));
+ p.on('response',r=>{const u=new URL(r.url());if(u.pathname.includes('/rest/v1/') && r.status()>=400)console.log('Fixture API error:',role,r.status(),u.pathname);});
  await go(p,'/auth/signin');
  await p.locator('input[type=email]').fill(accounts[role].email);
  await p.locator('input[type=password]').fill(pass);
@@ -63,6 +65,7 @@ const signIn=async role=>{
 const date=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
 try{
  const a=await signIn('guest');const b=await signIn('other');const h=await signIn('host');const m=await signIn('admin');
+ assert.equal(check(await host.from('host_profiles').select('id').eq('user_id',accounts.host.id).single()).id,hostRow.id);
  await go(a,'/stays/'+slug);
  await a.getByRole('heading',{name:title,exact:true}).waitFor();
  await a.getByRole('button',{name:'Save',exact:true}).click();
@@ -102,4 +105,10 @@ try{
  const accept=await Promise.all([host.rpc('transition_reservation_status',{p_reservation_id:ra.data.id,p_next_status:'accepted'}),host.rpc('transition_reservation_status',{p_reservation_id:rb.data.id,p_next_status:'accepted'})]);
  assert.equal(accept.filter(x=>!x.error).length,1,'Exactly one overlapping request may be accepted');
  console.log('PASS: concurrent independent reservation acceptance protected');
+}catch(error){
+ for(const [role,p] of Object.entries(pages)){
+  const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');
+  console.log('Fixture page diagnostic:',role,new URL(p.url()).pathname,main.slice(0,1600));
+ }
+ throw error;
 }finally{await browser.close();}
