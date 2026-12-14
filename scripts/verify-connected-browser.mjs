@@ -153,8 +153,8 @@ try{
  await go(m,'/admin');
  const adminNav=m.getByRole('navigation',{name:'Admin sections'});
  await adminNav.getByRole('button',{name:'Currencies & settings',exact:true}).click();
- await m.getByLabel('Allow instant booking requests').click();
- await m.getByText('Marketplace settings saved',{exact:true}).first().waitFor();
+ assert.ok(await m.getByLabel('Allow instant booking requests').isDisabled());
+ assert.ok((await admin.rpc('admin_settings',{p_patch:{allow_instant_booking:true}})).error);
  assert.equal(check(await admin.rpc('read_marketplace_settings',{})).allow_instant_booking,false);
  assert.equal(await m.getByLabel('Allow instant booking requests').isChecked(),false);
  await m.getByPlaceholder('Optional top-of-site notice banner (leave empty to hide)...').fill('Verification marketplace notice');

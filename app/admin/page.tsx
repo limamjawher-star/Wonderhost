@@ -783,10 +783,13 @@ export default function AdminDashboardPage() {
                   <label className="flex items-center justify-between p-3.5 rounded-xl border border-wh-border cursor-pointer">
                     <span className="font-semibold text-wh-navy">
                       Allow instant booking requests
+                      {appMode==='connected'&&<span className="block text-xs font-normal text-wh-muted">Disabled during the controlled pilot.</span>}
                     </span>
                     <input
                       type="checkbox"
-                      checked={platformSettings.allowInstantBooking}
+                      checked={appMode==='connected'?false:platformSettings.allowInstantBooking}
+                      disabled={appMode==='connected'}
+                      aria-label="Allow instant booking requests"
                       onChange={(e) =>
                         updatePlatformSettings(
                           { allowInstantBooking: e.target.checked },
