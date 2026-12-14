@@ -688,6 +688,8 @@ export interface Database {
       edit_listing:{Args:{p_id:string;p_patch:Json};Returns:string};
       set_inventory_day:{Args:{p_id:string;p_date:string;p_available:boolean};Returns:boolean};
       public_calendar:{Args:Record<string,never>;Returns:{property_id:string;stay_date:string}[]};
+      replace_calendar_snapshot:{Args:{p_id:string;p_ranges:Json;p_clear:boolean};Returns:number};
+      read_host_calendar_ranges:{Args:{p_id:string};Returns:{start_date:string;end_date:string}[]};
       read_reviews:{Args:Record<string,never>;Returns:{id:string;property_id:string;reservation_id:string|null;author_user_id:string|null;author_name:string;author_location:string;rating:number;comment:string;created_at:string}[]};
       start_conversation:{Args:{p_property_id:string;p_body:string};Returns:string};
       current_user_has_role: {

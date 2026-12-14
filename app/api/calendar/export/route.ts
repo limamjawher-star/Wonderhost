@@ -16,11 +16,12 @@ export async function GET(request:NextRequest){
  if(property.error||host.error)return NextResponse.json({error:'Calendar unavailable'},{status:503});
  if(!property.data||host.data?.hosting_suspended)return NextResponse.json({error:'Host access required'},{status:403});
  const start=getTodayIsoInTimezone(property.data.timezone),end=nextDate(start,365);
- const [blocks,bookings]=await Promise.all([
+ const [blocks,bookings,ranges]=await Promise.all([
  readOrderedPages((from,to)=>client.from('property_availability').select('stay_date').eq('property_id',propertyId).eq('is_available',false).gte('stay_date',start).lt('stay_date',end).order('stay_date').range(from,to)),
- readOrderedPages((from,to)=>client.from('reservations').select('check_in,check_out').eq('property_id',propertyId).eq('host_id',auth.data.hostProfileId!).in('status',['accepted','confirmed','completed']).lt('check_in',end).gt('check_out',start).order('id').range(from,to))
+ readOrderedPages((from,to)=>client.from('reservations').select('check_in,check_out').eq('property_id',propertyId).eq('host_id',auth.data.hostProfileId!).in('status',['accepted','confirmed','completed']).lt('check_in',end).gt('check_out',start).order('id').range(from,to)),
+ client.rpc('read_host_calendar_ranges',{p_id:propertyId})
  ]);
- if(blocks.error||bookings.error)return NextResponse.json({error:'Calendar unavailable'},{status:503});
- const days=[...(blocks.data??[]).map(b=>b.stay_date),...(bookings.data??[]).flatMap(b=>eachNight(b.check_in>start?b.check_in:start,b.check_out<end?b.check_out:end))];
+ if(blocks.error||bookings.error||ranges.error)return NextResponse.json({error:'Calendar unavailable'},{status:503});
+ const days=[...(blocks.data??[]).map(b=>b.stay_date),...(ranges.data??[]).flatMap(b=>eachNight(b.start_date>start?b.start_date:start,b.end_date<end?b.end_date:end)),...(bookings.data??[]).flatMap(b=>eachNight(b.check_in>start?b.check_in:start,b.check_out<end?b.check_out:end))];
  return new NextResponse(buildBusyCalendar(propertyId,days,start,end),{headers:{'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'attachment; filename="wonderhost-availability.ics"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 }

@@ -324,3 +324,14 @@ test('iCal groups contiguous days, excludes invalid dates and emits only busy ev
  assert.ok(result.includes('SUMMARY:Unavailable'));
  assert.ok(!result.includes('ATTENDEE'));
 });
+
+import {parseCalendarSnapshot} from './ical-import';
+test('iCal snapshot merges dates, clips horizon and never accepts recurring or empty snapshots',()=>{
+ const wrap=(body:string)=>'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'+body+'\r\nEND:VCALENDAR';
+ const event=(a:string,b:string)=>'BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:'+a+'\r\nDTEND;VALUE=DATE:'+b+'\r\nEND:VEVENT';
+ const input=wrap(event('20270101','20270104')+'\r\n'+event('20270103','20270106'));
+ assert.deepEqual(parseCalendarSnapshot(input,'2027-01-02'),[{start:'2027-01-02',end:'2027-01-06'}]);
+ assert.throws(()=>parseCalendarSnapshot(input.replace('END:VEVENT','RRULE:FREQ=DAILY\r\nEND:VEVENT'),'2027-01-02'));
+ assert.throws(()=>parseCalendarSnapshot(wrap(event('20260101','20260102')),'2027-01-02'));
+ assert.throws(()=>parseCalendarSnapshot(input.replace('20270101','20270230'),'2027-01-02'));
+});
