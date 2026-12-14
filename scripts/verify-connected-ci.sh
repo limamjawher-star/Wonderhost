@@ -23,6 +23,7 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/connected_support_verificati
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/connected_host_admin_verification.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/hosted/wonderhost_tnd_millimes_and_market_guard.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/hosted/wonderhost_calendar_subscription_links.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/hosted/wonderhost_calendar_import_snapshot.sql
 export NEXT_PUBLIC_APP_MODE=connected
 export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
 export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"

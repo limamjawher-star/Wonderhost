@@ -321,6 +321,7 @@ interface AppContextValue {
   blockedDates: BlockedDate[];
   toggleBlockedDate: (propertyId: string, date: string, reason?: string) => void;
   setInventoryRange:(propertyId:string,start:string,end:string,available:boolean)=>Promise<boolean>;
+  refreshCalendarData:()=>Promise<void>;
   reviews: Review[];
   addReview: (params: {
     propertyId: string;
@@ -1657,6 +1658,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [appMode, blockedDates, reservations, pushToast, properties, user]
   );
 
+  const refreshCalendarData=useCallback(async()=>{if(appMode==='connected')await refreshConnected.current();},[appMode]);
   const setInventoryRange=useCallback(async (propertyId:string,start:string,end:string,available:boolean)=>{
     if(appMode!=='connected')return false;
     const supabase=getSupabaseBrowserClient();const property=properties.find(p=>p.id===propertyId);
@@ -2005,6 +2007,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     blockedDates,
     toggleBlockedDate,
     setInventoryRange,
+    refreshCalendarData,
     reviews,
     addReview,
     reportReview,

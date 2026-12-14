@@ -224,6 +224,21 @@ try{
  check(await host.rpc('manage_calendar_subscription',{p_id:pid,p_rotate:false}));
  assert.equal((await fetch(base+'/api/calendar/feed/'+replacement)).status,404);
  console.log('PASS: connected search UI, date filtering, secret calendar subscription, rotation and revocation');
+ const snapshot=[{start:date(150),end:date(153)}];
+ assert.ok((await other.rpc('replace_calendar_snapshot',{p_id:pid,p_ranges:snapshot,p_clear:false})).error);
+ assert.equal(check(await host.rpc('replace_calendar_snapshot',{p_id:pid,p_ranges:snapshot,p_clear:false})),3);
+ assert.ok((await guest.rpc('create_reservation_request',{p_property_id:pid,p_check_in:date(150),p_check_out:date(152),p_adults:2,p_guest_name:'Calendar conflict',p_idempotency_key:'import-test'})).error);
+ assert.ok((await host.rpc('replace_calendar_snapshot',{p_id:pid,p_ranges:[{start:date(90),end:date(94)}],p_clear:false})).error);
+ assert.ok(check(await host.rpc('read_host_calendar_ranges',{p_id:pid})).some(x=>x.start_date===date(150)));
+ const importToken=check(await host.rpc('manage_calendar_subscription',{p_id:pid,p_rotate:true}));
+ assert.ok((await (await fetch(base+'/api/calendar/feed/'+importToken)).text()).includes('DTSTART;VALUE=DATE:'+date(150).replaceAll('-','')));
+ check(await host.rpc('manage_calendar_subscription',{p_id:pid,p_rotate:false}));
+ assert.ok((await (await h.request.get(base+exportPath)).text()).includes('DTSTART;VALUE=DATE:'+date(150).replaceAll('-','')));
+ await host.rpc('set_inventory_range',{p_id:pid,p_start:date(150),p_end:date(153),p_available:true});
+ assert.ok(check(await host.rpc('read_host_calendar_ranges',{p_id:pid})).some(x=>x.start_date===date(150)));
+ assert.equal(check(await host.rpc('replace_calendar_snapshot',{p_id:pid,p_ranges:[],p_clear:true})),0);
+ assert.ok(!check(await host.rpc('read_host_calendar_ranges',{p_id:pid})).some(x=>x.start_date===date(150)));
+ console.log('PASS: imported availability blocks bookings, rejects conflicts atomically, survives manual unblock, exports dates and clears explicitly');
 }catch(error){
  for(const [role,p] of Object.entries(pages)){
   const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');
