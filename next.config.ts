@@ -2,6 +2,7 @@ import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: {NEXT_PUBLIC_RELEASE_COMMIT:process.env.COMMIT_REF || process.env.GITHUB_SHA || ''},
   typescript: {
     ignoreBuildErrors: false,
   },

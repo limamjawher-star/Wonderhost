@@ -174,6 +174,40 @@ try{
  await hostRowUI.getByRole('button',{name:'Standard',exact:true}).click();
  await hostRowUI.getByRole('button',{name:'Verified',exact:true}).waitFor();
  console.log('PASS: persistent marketplace settings, admin account suspension/restoration and host verification UI');
+ // Second synthetic listing verifies the moderation UI and persisted audit reason.
+ const reviewId=randomUUID();const reviewPath=accounts.host.id+'/'+reviewId+'/'+randomUUID()+'.png';
+ check(await host.storage.from('property-photos-private').upload(reviewPath,png,{contentType:'image/png',upsert:false}));
+ const reviewTitle='Pilot Review Fixture';
+ check(await host.rpc('save_listing',{p_payload:{...payload,id:reviewId,slug:'pilot-review-'+suffix,title:reviewTitle,photoPaths:[reviewPath]},p_submit:true}));
+ await go(m,'/admin');
+ const reviewCard=m.locator('div.border.rounded-2xl').filter({has:m.getByRole('heading',{name:reviewTitle,exact:true})}).filter({has:m.getByRole('button',{name:'Approve',exact:true})}).last();
+ await reviewCard.getByRole('heading',{name:reviewTitle,exact:true}).waitFor();
+ assert.ok(await reviewCard.getByRole('button',{name:'Approve',exact:true}).isDisabled());
+ for(const checkbox of await reviewCard.getByRole('checkbox').all())await checkbox.check();
+ await reviewCard.getByRole('button',{name:'Approve',exact:true}).click();
+ for(let i=0;i<40;i++){if(check(await admin.from('properties').select('status').eq('id',reviewId).single()).status==='published')break;if(i===39)throw Error('Pilot approval did not persist');await new Promise(r=>setTimeout(r,100));}
+ const actions=check(await admin.from('audit_logs').select('details').eq('target_id',reviewId));
+ assert.ok(actions.some(x=>x.details?.includes('Internal pilot review attested')));
+ console.log('PASS: connected moderation checklist blocks incomplete approvals and persists attestation');
+ await go(h,'/host/dashboard');
+ await h.getByRole('navigation',{name:'Host dashboard sections'}).getByRole('button',{name:'Availability calendar',exact:true}).click();
+ const exportPath='/api/calendar/export?propertyId='+pid;
+ const hostCalendar=await h.request.get(base+exportPath);
+ assert.equal(hostCalendar.status(),200);
+ assert.match(hostCalendar.headers()['content-type'],/text\/calendar/);
+ const feed=await hostCalendar.text();
+ assert.match(feed,/BEGIN:VCALENDAR/);
+ assert.match(feed,/SUMMARY:Unavailable/);
+ assert.ok(!feed.includes(accounts.guest.email));
+ assert.equal((await b.request.get(base+exportPath)).status(),403);
+ assert.equal((await fetch(base+exportPath)).status,401);
+ const discovery=await fetch(base+'/api/discovery?city=Ain%20Draham&category=villa&guests=2');
+ assert.equal(discovery.status,200);
+ const results=await discovery.json();
+ assert.ok(results.items.some(x=>x.id===pid));
+ assert.ok(results.items.every(x=>x.country==='Tunisia'&&x.status==='published'));
+ assert.equal((await fetch(base+'/api/discovery?after=invalid')).status,400);
+ console.log('PASS: authenticated private calendar export, traveler denial, and server-side discovery scope');
 }catch(error){
  for(const [role,p] of Object.entries(pages)){
   const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');
