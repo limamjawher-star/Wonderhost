@@ -8,7 +8,7 @@ import { useApp } from '@/i18n/context';
 import { WonderHostLogo } from './Logo';
 
 export function Footer() {
-  const { locale, setLocale, currency, setCurrency, t, platformSettings } = useApp();
+  const { locale, setLocale, currency, setCurrency, t, platformSettings, appMode } = useApp();
   const enabledCurrencies = CURRENCY_LIST.filter((c) =>
     platformSettings.enabledCurrencies.includes(c.code)
   );
@@ -27,7 +27,7 @@ export function Footer() {
               {t('brandTagline')} {t('heroSubtitle')}
             </p>
             <p className="text-xs text-wh-muted border-t border-wh-border pt-3 max-w-sm">
-              {t('demoBannerFooter')}
+              {t(appMode==='connected'?'connectedPilotFooter':'demoBannerFooter')}
             </p>
           </div>
 
@@ -138,7 +138,7 @@ export function Footer() {
 
         <div className="mt-12 pt-6 border-t border-wh-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-wh-muted">
           <div>
-            © {new Date().getFullYear()} WonderHost. {t('demoBannerFooter')}
+            © {new Date().getFullYear()} WonderHost. {t(appMode==='connected'?'connectedPilotFooter':'demoBannerFooter')}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
