@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { getAppMode } from '@/lib/env';
 
 const LEGAL_COPY: Record<string, { title: string; summary: string; sections: string[] }> = {
   privacy: {
@@ -30,13 +31,31 @@ const LEGAL_COPY: Record<string, { title: string; summary: string; sections: str
   },
 };
 
+const CONNECTED_COPY: typeof LEGAL_COPY = {
+  privacy: {title:'Privacy notice — connected test',summary:'Internal test only; not a final privacy policy.',sections:[
+    'Connected testing uses Supabase Auth and a hosted database and private file storage. Test profile, reservation, preference, message and support data may persist across devices. The documented beta hosting region is Frankfurt, Germany.',
+    'Use synthetic data only. Do not submit real identity documents, payment cards, confidential information or real booking details. External map and image services may receive ordinary network request information.',
+    'Operator identity, lawful basis, cross-border authorization, retention, deletion and rights procedures must be finalized before real customer data is accepted. Contact the private in-app support form for test issues.'
+  ]},
+  terms: {title:'Terms — connected test',summary:'Internal simulation; not a commercial accommodation service.',sections:[
+    'Booking requests, acceptance, calendars and messages may persist in the connected test database. Test bookings do not authorize actual stays, payments or deposits.',
+    'Use only authorized synthetic listings and photographs. Do not represent test listings or reviews as verified real offers.',
+    'Payments, subscriptions and payouts remain inactive. Final rental terms, cancellation, dispute handling and host obligations require review before a real-stay pilot.'
+  ]},
+  cookies:{title:'Storage notice — connected test',summary:'Browser and hosted storage are used in connected mode.',sections:[
+    'Session cookies support authentication. Local storage and IndexedDB may retain device preferences and drafts. Connected account records are stored remotely; clearing browser data does not delete those records.',
+    'Do not share test credentials. Use the private support form for test account and data issues.'
+  ]}
+};
+function legalDoc(slug:string) {const copy=getAppMode()==='connected'?CONNECTED_COPY:LEGAL_COPY;return copy[slug]??copy.privacy;}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const doc = LEGAL_COPY[slug] ?? LEGAL_COPY.privacy;
+  const doc = legalDoc(slug);
   return {
     title: `${doc.title} (Draft template)`,
     robots: { index: false, follow: false },
@@ -49,7 +68,7 @@ export default async function LegalPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const doc = LEGAL_COPY[slug] ?? LEGAL_COPY.privacy;
+  const doc = legalDoc(slug);
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 min-h-[65vh] space-y-6">

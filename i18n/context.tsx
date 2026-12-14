@@ -10,6 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { CURRENCIES, SUBSCRIPTION_PLANS } from '@/config/platform';
+import { MARKET_LOCALE, MARKET_CURRENCY, TUNISIA_MARKET, isTunisia } from '@/config/market';
 import { SEED_HOSTS } from '@/data/hosts';
 import { SEED_PROPERTIES } from '@/data/properties';
 import {
@@ -369,8 +370,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [hydrated, setHydrated] = useState(false);
   const [connectedError, setConnectedError] = useState<string | null>(env.configError);
-  const [locale, setLocaleState] = useState<Locale>('en');
-  const [currency, setCurrencyState] = useState<CurrencyCode>('USD');
+  const [locale, setLocaleState] = useState<Locale>(MARKET_LOCALE);
+  const [currency, setCurrencyState] = useState<CurrencyCode>(MARKET_CURRENCY);
   const [connectedFavorites, setFavorites] = useState<string[]>([]);
   const [localCollections, setLocalCollections] = useState<LocalCollections>({});
   const [connectedSavedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
@@ -457,8 +458,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         savedInquiries,
         savedAudit,
       ] = await Promise.all([
-        readLocalRecordWithMigration<Locale>(STORAGE_KEYS.locale, 'en'),
-        readLocalRecordWithMigration<CurrencyCode>(STORAGE_KEYS.currency, 'USD'),
+        readLocalRecordWithMigration<Locale>(STORAGE_KEYS.locale, MARKET_LOCALE),
+        readLocalRecordWithMigration<CurrencyCode>(STORAGE_KEYS.currency, MARKET_CURRENCY),
         readLocalRecordWithMigration<string[]>(STORAGE_KEYS.favorites, []),
         readLocalRecordWithMigration<SavedSearch[]>(STORAGE_KEYS.savedSearches, []),
         readLocalRecordWithMigration<string[]>(STORAGE_KEYS.recentlyViewed, []),
@@ -617,8 +618,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const mapped={id:ownHost.id,userId,slug:ownHost.slug,name:ownHost.display_name,city:ownHost.city,country:ownHost.country,bio:ownHost.bio,languages:ownHost.languages,joinedYear:Number(ownHost.created_at.slice(0,4)),responseRate:ownHost.response_rate_pct,responseTimeHours:ownHost.response_time_hours,avatarUrl:ownHost.avatar_url ?? '',verifiedDemo:ownHost.is_verified,planId:'free' as const,status:ownHost.hosting_suspended?'suspended' as const:'active' as const};
         setHosts([mapped,...visibleHosts.filter(h=>h.id!==ownHost.id)]);
       }
-      const prefLocale=(prefsRes.data?.preferred_locale as Locale | undefined) ?? 'en';
-      const prefCurrency=(prefsRes.data?.preferred_currency as CurrencyCode | undefined) ?? 'USD';
+      const prefLocale=(prefsRes.data?.preferred_locale as Locale | undefined) ?? MARKET_LOCALE;
+      const prefCurrency=(prefsRes.data?.preferred_currency as CurrencyCode | undefined) ?? MARKET_CURRENCY;
       connectedSession.current=userId;
       setLocaleState(prefLocale);setCurrencyState(prefCurrency);
       setFavorites(favsRes.error?[]:(favsRes.data ?? []).map(f=>f.property_id));
@@ -1307,7 +1308,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [appMode, connectedProperties, customProperties, propertyOverrides, reviews]);
 
   const publishedProperties = useMemo(
-    () => properties.filter((p) => p.status === 'published' && !hosts.some((h) => h.id === p.hostId && h.status === 'suspended')),
+    () => properties.filter((p) => p.status === 'published' && (!TUNISIA_MARKET || isTunisia(p.country)) && !hosts.some((h) => h.id === p.hostId && h.status === 'suspended')),
     [properties, hosts]
   );
 

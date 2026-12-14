@@ -25,6 +25,8 @@ import { PropertyCard } from './PropertyCard';
 import { SearchBar } from './SearchBar';
 import { StayImage } from './StayImage';
 import { activeOfferDiscount } from '@/lib/pricing';
+import { TUNISIA_MARKET } from '@/config/market';
+import { convertMinorUnits } from '@/lib/currency';
 
 function CategoryIcon({ category }: { category: PropertyCategory }) {
   const cls = 'w-5 h-5 text-wh-navy';
@@ -118,7 +120,7 @@ export function HomeClient() {
   const weekend = useMemo(
     () =>
       publishedProperties
-        .filter((p) => p.baseNightlyMinor <= 19500 && !p.selected)
+        .filter((p) => convertMinorUnits(p.baseNightlyMinor,p.currencyCode,'USD') <= 19500 && !p.selected)
         .slice(0, 4),
     [publishedProperties]
   );
@@ -277,7 +279,7 @@ export function HomeClient() {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          {POPULAR_DESTINATIONS.map((dest) => (
+          {(TUNISIA_MARKET ? Array.from(new Map(publishedProperties.map(p=>[p.city,{city:p.city,region:p.region,country:p.country,image:p.images[0]??''}])).values()).slice(0,6) : POPULAR_DESTINATIONS).map((dest) => (
             <Link
               key={dest.city}
               href={`/search?destination=${encodeURIComponent(dest.city)}`}

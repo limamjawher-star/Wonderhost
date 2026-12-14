@@ -174,3 +174,11 @@ test('host onboarding zod schemas validate each step strictly', () => {
   });
   assert.equal(validPricing.success, true);
 });
+
+
+test('TND conversion uses millimes without truncating the third decimal',()=>{
+  assert.equal(convertMinorUnits(10000,'USD','TND'),312000);
+  assert.equal(convertMinorUnits(312000,'TND','USD'),10000);
+  const parts=new Intl.NumberFormat('fr-TN',{style:'currency',currency:'TND',minimumFractionDigits:3,maximumFractionDigits:3}).format(1.001);
+  assert.equal(formatMoney(1001,'TND','fr','TND'),parts);
+});

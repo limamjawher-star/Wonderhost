@@ -58,6 +58,11 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
 
   constructor(private readonly client: SupabaseClient<Database>) {}
 
+  /** Database-filtered cursor page for public discovery. Stable UUID ordering; price/date ranking remains separate. */
+  async discoverPage(scope:{city?:string;category?:PropertyCategory;guests?:number;after?:string}):Promise<RepositoryResult<Property[]>> {
+    return this.listPropertyPage(false,0,scope);
+  }
+
   async listPublishedProperties(includeOwned = false): Promise<RepositoryResult<Property[]>> {
     const properties: Property[] = [];
     for (let offset = 0; ; offset += CATALOG_PAGE_SIZE) {
@@ -68,7 +73,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
     }
   }
 
-  private async listPropertyPage(includeOwned: boolean, offset: number): Promise<RepositoryResult<Property[]>> {
+  private async listPropertyPage(includeOwned: boolean, offset: number, scope?: {city?:string;category?:PropertyCategory;guests?:number;after?:string}): Promise<RepositoryResult<Property[]>> {
     let query = this.client
       .from('properties')
       .select(
@@ -82,7 +87,13 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       )
       .eq('is_demo',false);
     if(!includeOwned) query=query.eq('status','published');
-    const {data,error}=await query.order('created_at',{ascending:false}).order('id').range(offset, offset + CATALOG_PAGE_SIZE - 1);
+    if(scope){
+      if(scope.city)query=query.eq('city_name',scope.city);
+      if(scope.category)query=query.eq('category_slug',scope.category);
+      if(scope.guests)query=query.gte('max_guests',scope.guests);
+      if(scope.after)query=query.gt('id',scope.after);
+    }
+    const {data,error}=await (scope?query.order('id').limit(CATALOG_PAGE_SIZE):query.order('created_at',{ascending:false}).order('id').range(offset, offset + CATALOG_PAGE_SIZE - 1));
 
     if (error) {
       return { ok: false, code: error.code ?? 'DB_QUERY_FAILED', error: error.message };
@@ -293,8 +304,10 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
     }
   }
 
-  async listReviews():Promise<RepositoryResult<Review[]>>{
-    const {data,error}=await this.client.rpc('read_reviews',{});
+  async listReviews(propertyId?:string):Promise<RepositoryResult<Review[]>>{
+    let query=this.client.rpc('read_reviews',{});
+    if(propertyId)query=query.eq('property_id',propertyId);
+    const {data,error}=await query;
     if(error)return {ok:false,code:error.code,error:error.message};
     return {ok:true,data:(data ?? []).map(r=>({id:r.id,propertyId:r.property_id,reservationId:r.reservation_id ?? undefined,userId:r.author_user_id ?? undefined,authorName:r.author_name,authorLocation:r.author_location,rating:r.rating,date:r.created_at.slice(0,10),comment:r.comment}))};
   }

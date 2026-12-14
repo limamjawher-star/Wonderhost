@@ -9,6 +9,8 @@ export function isValidTimezone(value: string): boolean {
 }
 
 export function isListingPhoto(value: string): boolean {
+  // Stable same-origin private media references are authorized again by Storage RLS.
+  if (/^\/api\/media\/property\?path=(?:[0-9a-f-]{36}%2[fF]){2}[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp)$/i.test(value)) return true;
   if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) return true;
   if (/^\/images\/[a-zA-Z0-9/_-]+\.(jpg|jpeg|png|webp)$/i.test(value) && !value.includes('..')) return true;
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }

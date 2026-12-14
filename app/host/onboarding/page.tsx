@@ -15,7 +15,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { AMENITIES, PROPERTY_CATEGORIES } from '@/config/platform';
+import { AMENITIES, PROPERTY_CATEGORIES, CURRENCIES } from '@/config/platform';
+import { TUNISIA_MARKET, MARKET_CURRENCY, isTunisia } from '@/config/market';
+import { majorToMinor, minorToMajor } from '@/lib/currency';
 import type { AmenityKey, Property, PropertyCategory, SeasonalRate } from '@/data/types';
 import { useApp } from '@/i18n/context';
 import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
@@ -27,6 +29,8 @@ import { isListingPhoto, onboardingStepSchemas } from '@/lib/schemas';
 import { readStorage, removeStorage, STORAGE_KEYS, writeStorage } from '@/lib/storage';
 
 const TOTAL_STEPS = 11;
+const PRICE_CURRENCY = MARKET_CURRENCY;
+const PRICE_STEP = 1 / 10 ** CURRENCIES[PRICE_CURRENCY].minorDigits;
 
 interface OnboardingDraft {
   step: number;
@@ -74,10 +78,10 @@ const INITIAL_DRAFT: OnboardingDraft = {
   photos: ['/images/stays/hero-villa.jpg'],
   description: '',
   highlights: ['Quiet architectural sanctuary surrounded by nature'],
-  nightlyUsd: 145,
-  cleaningFeeUsd: 45,
+  nightlyUsd: TUNISIA_MARKET ? 150 : 145,
+  cleaningFeeUsd: TUNISIA_MARKET ? 30 : 45,
   seasonalRates: [],
-  instantBook: true,
+  instantBook: !TUNISIA_MARKET,
   blockedInitialDates: [],
   cancellationPolicy: 'moderate',
   houseRules: ['Check-in after 15:00 · Check-out by 11:00', 'Quiet hours after 22:00'],
@@ -126,12 +130,12 @@ export default function HostOnboardingPage() {
   const [saving,setSaving]=useState(false);
   const connectedListingId=useRef<string | null>(null);
 
-  const draftKey = STORAGE_KEYS.onboardingDraft + ':' + localScope(user);
+  const draftKey = STORAGE_KEYS.onboardingDraft + ':' + localScope(user) + (TUNISIA_MARKET ? ':tn-millimes-v1' : '');
   useEffect(() => {
     if (!hydrated) return;
     queueMicrotask(() => {
       const saved = readStorage<OnboardingDraft | null>(draftKey, null);
-      setDraft(saved ? { ...INITIAL_DRAFT, ...saved, seasonalRates: saved.seasonalRates ?? [], photos:appMode==='connected'?saved.photos.filter(p=>p.startsWith('data:image/')):saved.photos } : appMode==='connected'?{...INITIAL_DRAFT,photos:[],highlights:[],city:'',region:'',country:''}:INITIAL_DRAFT);
+      setDraft(saved ? { ...INITIAL_DRAFT, ...saved, seasonalRates: saved.seasonalRates ?? [], photos:appMode==='connected'?saved.photos.filter(p=>p.startsWith('data:image/')):saved.photos } : appMode==='connected'?{...INITIAL_DRAFT,photos:[],highlights:[],city:'',region:'',country:TUNISIA_MARKET?'Tunisia':''}:INITIAL_DRAFT);
       connectedListingId.current=null;
       setSubmittedProp(null);
     });
@@ -147,6 +151,7 @@ export default function HostOnboardingPage() {
   };
 
   const validateCurrentStep = (s = draft.step): boolean => {
+    if(s===2 && TUNISIA_MARKET && (!isTunisia(draft.country)||draft.timezone!=='Africa/Tunis')) {setError('Tunisia beta listings must be in Tunisia and use Africa/Tunis.');return false;}
     const payloads = [
       { category: draft.category },
       { city: draft.city, region: draft.region, country: draft.country, timezone: draft.timezone },
@@ -160,7 +165,7 @@ export default function HostOnboardingPage() {
       { amenities: draft.amenities, wifiMbps: draft.wifiMbps },
       { photos: draft.photos },
       { description: draft.description, highlights: draft.highlights },
-      { nightlyUsd: draft.nightlyUsd, cleaningFeeUsd: draft.cleaningFeeUsd },
+      { nightlyUsd: draft.nightlyUsd / CURRENCIES[PRICE_CURRENCY].demoRateFromUsd, cleaningFeeUsd: draft.cleaningFeeUsd / CURRENCIES[PRICE_CURRENCY].demoRateFromUsd },
       { instantBook: draft.instantBook, blockedInitialDates: draft.blockedInitialDates },
       { cancellationPolicy: draft.cancellationPolicy, houseRules: draft.houseRules },
       { confirmDemoTruthfulness: draft.confirmDemoTruthfulness },
@@ -210,9 +215,9 @@ export default function HostOnboardingPage() {
       lat: nearby?.lat ?? 0,
       lng: nearby?.lng ?? 0,
       mapLocationKnown: Boolean(nearby),
-      baseNightlyMinor: Math.round(draft.nightlyUsd * 100),
-      cleaningFeeMinor: Math.round(draft.cleaningFeeUsd * 100),
-      currencyCode: 'USD',
+      baseNightlyMinor: majorToMinor(draft.nightlyUsd,PRICE_CURRENCY),
+      cleaningFeeMinor: majorToMinor(draft.cleaningFeeUsd,PRICE_CURRENCY),
+      currencyCode: PRICE_CURRENCY,
       bedrooms: draft.bedrooms,
       beds: draft.beds,
       bathrooms: draft.bathrooms,
@@ -734,20 +739,22 @@ export default function HostOnboardingPage() {
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-wh-navy">Base nightly price (USD)</span>
+                <span className="text-xs font-semibold text-wh-navy">Base nightly price ({PRICE_CURRENCY})</span>
                 <input
                   type="number"
-                  min={15}
+                  min={15 * CURRENCIES[PRICE_CURRENCY].demoRateFromUsd}
+                  step={PRICE_STEP}
                   value={draft.nightlyUsd}
                   onChange={(e) => updateDraft({ nightlyUsd: Number(e.target.value) })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm tabular-nums"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-wh-navy">Cleaning fee (USD)</span>
+                <span className="text-xs font-semibold text-wh-navy">Cleaning fee ({PRICE_CURRENCY})</span>
                 <input
                   type="number"
                   min={0}
+                  step={PRICE_STEP}
                   value={draft.cleaningFeeUsd}
                   onChange={(e) => updateDraft({ cleaningFeeUsd: Number(e.target.value) })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm tabular-nums"
@@ -780,7 +787,8 @@ export default function HostOnboardingPage() {
                 <div className="flex gap-1.5">
                   <input
                     type="number"
-                    min={15}
+                    min={15 * CURRENCIES[PRICE_CURRENCY].demoRateFromUsd}
+                    step={PRICE_STEP}
                     value={seasonPriceUsd}
                     onChange={(e) => setSeasonPriceUsd(Number(e.target.value))}
                     className="w-full px-2.5 py-2 rounded-xl border border-wh-border bg-wh-white text-xs tabular-nums"
@@ -796,7 +804,7 @@ export default function HostOnboardingPage() {
                         label: seasonLabel.trim(),
                         startDate: seasonStart,
                         endDate: seasonEnd,
-                        nightlyMinor: Math.round(seasonPriceUsd * 100),
+                        nightlyMinor: majorToMinor(seasonPriceUsd,PRICE_CURRENCY),
                       };
                       if (!validateSeasonalRates([...draft.seasonalRates, rule])) { setError('Seasonal dates must not overlap and prices must be positive.'); return; }
                             updateDraft({ seasonalRates: [...draft.seasonalRates, rule] });
@@ -819,7 +827,7 @@ export default function HostOnboardingPage() {
                     >
                       <span>
                         <strong>{sr.label}</strong> ({sr.startDate} → {sr.endDate}) · $
-                        {(sr.nightlyMinor / 100).toFixed(0)}/night
+                        {minorToMajor(sr.nightlyMinor,PRICE_CURRENCY).toFixed(CURRENCIES[PRICE_CURRENCY].minorDigits)}/night
                       </span>
                       <button
                         type="button"
@@ -985,7 +993,7 @@ export default function HostOnboardingPage() {
                 {draft.maxGuests} guests
               </div>
               <div className="font-semibold tabular-nums">
-                ${draft.nightlyUsd} / night · ${draft.cleaningFeeUsd} cleaning fee
+                {draft.nightlyUsd} {PRICE_CURRENCY} / night · {draft.cleaningFeeUsd} {PRICE_CURRENCY} cleaning fee
                 {draft.seasonalRates.length > 0 &&
                   ` · ${draft.seasonalRates.length} seasonal rate(s)`}
               </div>
