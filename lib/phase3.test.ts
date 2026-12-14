@@ -302,3 +302,11 @@ test('local destination suggestions work without inventory and Arabic aliases ma
  assert.ok(filterLocal(local,{...LOCAL_FILTERS,destination:'Aïn Draham'}).length>0);
  assert.equal(filterLocal(local,{...LOCAL_FILTERS,destination:'Bali'}).length,0);
 });
+
+import { PILOT_REVIEW_CHECKS,pilotReviewReason } from './property-review';
+test('pilot review requires every attestation and records no false verified claim',()=>{
+ assert.equal(pilotReviewReason([]),null);
+ const ids=PILOT_REVIEW_CHECKS.map(c=>c.id);
+ assert.equal(pilotReviewReason(ids.slice(0,-1)),null);
+ assert.match(pilotReviewReason(ids)??'',/Not a verified-property certification/);
+});

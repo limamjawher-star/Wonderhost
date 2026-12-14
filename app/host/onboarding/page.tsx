@@ -1008,7 +1008,7 @@ export default function HostOnboardingPage() {
                 className="mt-1 w-5 h-5 accent-wh-navy"
               />
               <span className="text-xs text-wh-navy leading-relaxed">
-                I confirm the listing details, capacity, and house rules are accurate and ready to enter moderation review.
+                I confirm I am authorized to offer this accommodation, have permission to use its photos, and have accurately described its location, capacity, prices and house rules. Internal test submissions do not authorize real stays or payments.
               </span>
             </label>
           </div>

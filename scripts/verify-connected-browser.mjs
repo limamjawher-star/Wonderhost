@@ -168,6 +168,21 @@ try{
  await hostRowUI.getByRole('button',{name:'Standard',exact:true}).click();
  await hostRowUI.getByRole('button',{name:'Verified',exact:true}).waitFor();
  console.log('PASS: persistent marketplace settings, admin account suspension/restoration and host verification UI');
+ // Second synthetic listing verifies the moderation UI and persisted audit reason.
+ const reviewId=randomUUID();const reviewPath=accounts.host.id+'/'+reviewId+'/'+randomUUID()+'.png';
+ check(await host.storage.from('property-photos-private').upload(reviewPath,png,{contentType:'image/png',upsert:false}));
+ const reviewTitle='Pilot Review Fixture';
+ check(await host.rpc('save_listing',{p_payload:{...payload,id:reviewId,slug:'pilot-review-'+suffix,title:reviewTitle,photoPaths:[reviewPath]},p_submit:true}));
+ await go(m,'/admin');
+ const reviewCard=m.locator('div.border.rounded-2xl').filter({has:m.getByRole('heading',{name:reviewTitle,exact:true})}).filter({has:m.getByRole('button',{name:'Approve',exact:true})}).last();
+ await reviewCard.getByRole('heading',{name:reviewTitle,exact:true}).waitFor();
+ assert.ok(await reviewCard.getByRole('button',{name:'Approve',exact:true}).isDisabled());
+ for(const checkbox of await reviewCard.getByRole('checkbox').all())await checkbox.check();
+ await reviewCard.getByRole('button',{name:'Approve',exact:true}).click();
+ for(let i=0;i<40;i++){if(check(await admin.from('properties').select('status').eq('id',reviewId).single()).status==='published')break;if(i===39)throw Error('Pilot approval did not persist');await new Promise(r=>setTimeout(r,100));}
+ const actions=check(await admin.from('moderation_actions').select('reason').eq('target_id',reviewId));
+ assert.ok(actions.some(x=>x.reason?.includes('Internal pilot review attested')));
+ console.log('PASS: connected moderation checklist blocks incomplete approvals and persists attestation');
 }catch(error){
  for(const [role,p] of Object.entries(pages)){
   const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');
