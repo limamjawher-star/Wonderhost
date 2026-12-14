@@ -16,7 +16,7 @@ export async function GET(request:NextRequest){
  if(settings.error)return NextResponse.json({error:'Catalog unavailable'},{status:503,headers});
  try{
  const config=settings.data as {allow_instant_booking?:boolean}|null;
- const result=await searchConnectedCatalog(new SupabaseMarketplaceRepository(client),searchParamsToFilterState(params),config?.allow_instant_booking!==false,offset);
+ const result=await searchConnectedCatalog(new SupabaseMarketplaceRepository(client),searchParamsToFilterState(params),config?.allow_instant_booking===true,offset);
  return NextResponse.json(result,{headers});
  }catch{return NextResponse.json({error:'Search temporarily unavailable. Try a narrower search.'},{status:503,headers});}
 }

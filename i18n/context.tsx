@@ -581,7 +581,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!active || generation !== expectedGeneration) return;
       const settings=settingsRes.data as {allow_instant_booking?:boolean;maintenance_banner?:string;enabled_currencies?:CurrencyCode[]} | null;
       const enabled=Array.isArray(settings?.enabled_currencies)?settings.enabled_currencies.filter(c=>c in CURRENCIES):DEFAULT_PLATFORM_SETTINGS.enabledCurrencies;
-      setPlatformSettings({...DEFAULT_PLATFORM_SETTINGS,requireListingApproval:true,allowInstantBooking:settings?.allow_instant_booking!==false,maintenanceBanner:typeof settings?.maintenance_banner==='string'?settings.maintenance_banner:'',enabledCurrencies:enabled.includes('USD')?enabled:['USD',...enabled]});
+      setPlatformSettings({...DEFAULT_PLATFORM_SETTINGS,requireListingApproval:true,allowInstantBooking:settings?.allow_instant_booking===true,maintenanceBanner:typeof settings?.maintenance_banner==='string'?settings.maintenance_banner:'',enabledCurrencies:enabled.includes('USD')?enabled:['USD',...enabled]});
       const visibleHosts=(hostCatalog.data ?? []).map(h => ({
         id:h.id, slug:h.slug, name:h.display_name, city:h.city, country:h.country,
         bio:h.bio, languages:h.languages, joinedYear:Number(h.created_at.slice(0,4)),

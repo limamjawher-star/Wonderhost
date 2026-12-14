@@ -18,6 +18,8 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Search horizontal overflow');
   const api=await page.request.get(base+'/api/discovery/search?destination=Djerba');
   assert.equal(api.status(),200);const data=await api.json();assert.ok(Array.isArray(data.items));assert.ok(data.items.every(p=>p.country==='Tunisia'&&p.status==='published'&&!p.isDemo));
+  const health=await page.request.get(base+'/api/health');assert.equal(health.status(),200);assert.equal((await health.json()).pilotRequestOnly,true,'Hosted request-only policy not verified');
+  await go('/status');await page.getByText('Connected · database reachable',{exact:true}).waitFor();
   await go('/auth/signin');await page.getByRole('heading',{level:1}).waitFor();
   await page.goto(base+'/host/dashboard',{waitUntil:'domcontentloaded'});assert.ok(new URL(page.url()).pathname==='/auth/signin','Host workspace not protected');
   await page.goto(base+'/admin',{waitUntil:'domcontentloaded'});assert.ok(new URL(page.url()).pathname==='/auth/signin','Admin workspace not protected');
