@@ -324,3 +324,11 @@ test('iCal groups contiguous days, excludes invalid dates and emits only busy ev
  assert.ok(result.includes('SUMMARY:Unavailable'));
  assert.ok(!result.includes('ATTENDEE'));
 });
+
+import {rankDiscovery,validateDiscoveryDates} from './server-discovery';
+test('connected ranking shares local filter semantics and rejects dates beyond calendar horizon',()=>{
+ const filter={...LOCAL_FILTERS,destination:'عين دراهم',sort:'price_asc' as const};
+ const local=marketProperties(SEED_PROPERTIES);
+ assert.deepEqual(rankDiscovery(local,filter,[],true).map(p=>p.id),sortProperties(filterLocal(local,filter),filter.sort).map(p=>p.id));
+ assert.equal(validateDiscoveryDates({...filter,checkIn:'2027-12-15',checkOut:'2027-12-16'},'2026-12-14'),false);
+});

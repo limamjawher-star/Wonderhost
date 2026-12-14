@@ -5,7 +5,8 @@ import { Minus, Plus, X } from 'lucide-react';
 import { AMENITIES, PROPERTY_CATEGORIES } from '@/config/platform';
 import type { AmenityKey, PropertyCategory } from '@/data/types';
 import { useApp } from '@/i18n/context';
-import { filterProperties, type FilterState } from '@/lib/filters';
+import { filterProperties,filterStateToSearchParams, type FilterState } from '@/lib/filters';
+import { useConnectedDiscovery } from './useConnectedDiscovery';
 
 interface FiltersModalProps {
   open: boolean;
@@ -24,7 +25,7 @@ function FiltersModalContent({
   filters,
   onApply,
 }: Omit<FiltersModalProps, 'open'>) {
-  const { t, publishedProperties, blockedDates, reservations } = useApp();
+  const { t, appMode, publishedProperties, blockedDates, reservations,platformSettings } = useApp();
   const [draft, setDraft] = useState<FilterState>(filters);
 
   useEffect(() => {
@@ -35,9 +36,10 @@ function FiltersModalContent({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const liveCount = useMemo(
-    () => filterProperties(publishedProperties, draft, blockedDates, reservations).length,
-    [publishedProperties, draft, blockedDates, reservations]
+  const remote=useConnectedDiscovery(appMode==='connected',filterStateToSearchParams(draft));
+  const localCount = useMemo(
+    () => filterProperties(platformSettings.allowInstantBooking?publishedProperties:publishedProperties.map(p=>({...p,instantBook:false})), draft, blockedDates, reservations).length,
+    [publishedProperties, draft, blockedDates, reservations,platformSettings.allowInstantBooking]
   );
 
   const toggleAmenity = (key: AmenityKey) => {
@@ -301,7 +303,7 @@ function FiltersModalContent({
             }}
             className="px-6 py-2.5 rounded-full bg-wh-navy hover:bg-wh-navy/90 text-wh-white text-sm font-semibold tabular-nums cursor-pointer"
           >
-            {t('showResultsCount', { count: liveCount })}
+            {appMode==='connected'&&(remote.loading||remote.error)?t('filtersButton'):t('showResultsCount', { count: appMode==='connected'?remote.total:localCount })}
           </button>
         </div>
       </div>

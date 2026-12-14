@@ -12,7 +12,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Validate production build settings without exposing values
@@ -43,3 +43,20 @@ jobs:
             curl -sS --max-time 20 -o /dev/null -w "HTTP %{http_code} $path redirect=%{redirect_url}\n" "$base$path"
           done
           curl -fsS --max-time 20 "$base/api/health" | jq -e '.status=="ok" and .mode=="connected" and .supabaseConfigured==true and .paymentsActive==false'
+
+      - name: Verify deployed release identity
+        if: github.event_name != 'pull_request'
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          set -eu
+          for attempt in $(seq 1 15); do
+            if curl -fsS --max-time 12 https://wonderhost.netlify.app/api/health -o /tmp/wh-release.json && jq -e --arg sha "$EXPECTED_COMMIT" '.releaseCommit==$sha and .tndMinorDigits==3 and .paymentsActive==false and .discoveryVersion=="server-v1" and .calendarSubscriptionVersion=="revocable-v1"' /tmp/wh-release.json; then
+              echo "PASS: exact production revision and expected release features"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Production revision was not certified. Check Netlify deployment and migration status."
+          if test -f /tmp/wh-release.json; then jq -c '{releaseCommit,tndMinorDigits,paymentsActive,discoveryVersion,calendarSubscriptionVersion}' /tmp/wh-release.json || true; fi
+          exit 1

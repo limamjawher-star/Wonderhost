@@ -20,6 +20,7 @@ import {
 const FiltersModal = dynamic(() => import('./FiltersModal').then((mod) => mod.FiltersModal), { ssr: false });
 import { PropertyCard } from './PropertyCard';
 import { StayComparison,useStayComparison } from './StayComparison';
+import { useConnectedDiscovery } from './useConnectedDiscovery';
 import { SearchBar, type SearchBarValues } from './SearchBar';
 
 const DynamicPropertyMap = dynamic(
@@ -42,6 +43,7 @@ export function SearchResultsClient() {
   const {
     t,
     hydrated,
+    appMode,
     connectedError,
     platformSettings,
     publishedProperties,
@@ -54,7 +56,6 @@ export function SearchResultsClient() {
     expandSearchRequestSeq,
   } = useApp();
 
-  const comparison=useStayComparison(publishedProperties);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -96,7 +97,8 @@ export function SearchResultsClient() {
     }
   }, [expandSearchRequestSeq, setCompactHeaderSearchActive]);
 
-  const filtered = useMemo(() => {
+  const remote = useConnectedDiscovery(appMode==='connected',filterStateToSearchParams(filters));
+  const localFiltered = useMemo(() => {
     const list = filterProperties(
       platformSettings.allowInstantBooking?publishedProperties:publishedProperties.map(p=>({...p,instantBook:false})),
       filters,
@@ -106,10 +108,12 @@ export function SearchResultsClient() {
     return sortProperties(list, filters.sort);
   }, [publishedProperties, filters, blockedDates, reservations,platformSettings.allowInstantBooking]);
 
-  const visibleStays = useMemo(
-    () => filtered.slice(0, visibleCount),
-    [filtered, visibleCount]
-  );
+  const connected=appMode==='connected';
+  const filtered=connected?remote.items:localFiltered;
+  const total=connected?remote.total:filtered.length;
+  const visibleStays=connected?filtered:filtered.slice(0,visibleCount);
+  const comparisonProperties=useMemo(()=>Array.from(new Map([...publishedProperties,...remote.items].map(p=>[p.id,p])).values()),[publishedProperties,remote.items]);
+  const comparison=useStayComparison(comparisonProperties);
 
   const activeAdvancedCount = countActiveAdvancedFilters(filters);
   const currentQueryString = searchParams.toString();
@@ -183,7 +187,7 @@ export function SearchResultsClient() {
               {t('resultsSubtitle')}
             </p>
             <p className="text-xs font-medium text-wh-navy pt-1 tabular-nums">
-              {t('resultsAvailableCount', { count: filtered.length })}
+              {connected&&remote.loading&&remote.items.length===0?'…':t('resultsAvailableCount', { count: total })}
             </p>
           </div>
 
@@ -304,7 +308,7 @@ export function SearchResultsClient() {
       {/* Results Content: Map or 4/3/2/1 Grid */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8">
         <StayComparison comparison={comparison} dates={filters}/>
-        {!hydrated ? <p role="status" className="py-16 text-center text-sm text-wh-muted">{t('resultsHeadingWorldwide')}…</p> : connectedError && !publishedProperties.length ? <p role="alert" className="py-16 text-center text-sm text-wh-muted">{connectedError}</p> : filtered.length === 0 ? (
+        {(!hydrated || (connected&&remote.loading&&remote.items.length===0)) ? <p role="status" className="py-16 text-center text-sm text-wh-muted">{t('resultsHeadingWorldwide')}…</p> : connected&&remote.error ? <div role="alert" className="py-12 text-center space-y-3"><p>{remote.error}</p><button type="button" onClick={remote.retry} className="rounded-full border px-4 py-2">Retry</button></div> : !connected&&connectedError && !publishedProperties.length ? <p role="alert" className="py-16 text-center text-sm text-wh-muted">{connectedError}</p> : filtered.length === 0 ? (
           <div className="py-16 text-center max-w-md mx-auto space-y-4">
             <h2 className="font-serif-display text-3xl font-semibold text-wh-navy">
               {t('emptyResultsTitle')}
@@ -329,6 +333,7 @@ export function SearchResultsClient() {
             </div>
             <div className="lg:col-span-6 lg:sticky lg:top-[152px]">
               <DynamicPropertyMap properties={filtered} heightClass="h-[540px]" />
+              {connected&&remote.nextOffset!==null&&<p className="text-xs text-wh-muted mt-2">Map shows loaded results. Load more to see additional stays.</p>}
             </div>
           </div>
         ) : (
@@ -340,18 +345,19 @@ export function SearchResultsClient() {
         )}
 
         {/* Pagination / Count footer matching screenshot 3 */}
-        {filtered.length > 0 && (
+        {total > 0 && (!connected||!remote.error) && (
           <div className="pt-12 pb-4 flex flex-col items-center gap-4">
             <p className="text-sm text-wh-muted tabular-nums">
               {t('resultsShownOfTotal', {
                 shown: visibleStays.length,
-                total: filtered.length,
+                total,
               })}
             </p>
-            {visibleStays.length < filtered.length && (
+            {(connected?remote.nextOffset!==null:visibleStays.length < total) && (
               <button
                 type="button"
-                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                disabled={connected&&remote.loading}
+                onClick={() => connected?void remote.more():setVisibleCount((c) => c + PAGE_SIZE)}
                 className="px-6 py-2.5 rounded-full border border-wh-navy text-sm font-semibold text-wh-navy hover:bg-wh-navy hover:text-wh-white transition-colors cursor-pointer"
               >
                 {t('loadMore')}

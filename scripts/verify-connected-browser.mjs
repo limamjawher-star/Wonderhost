@@ -208,6 +208,22 @@ try{
  assert.ok(results.items.every(x=>x.country==='Tunisia'&&x.status==='published'));
  assert.equal((await fetch(base+'/api/discovery?after=invalid')).status,400);
  console.log('PASS: authenticated private calendar export, traveler denial, and server-side discovery scope');
+ await go(a,'/search?destination='+encodeURIComponent('عين دراهم')+'&category=villa&adults=2');
+ await a.locator('article').filter({hasText:title}).waitFor();
+ const search=await fetch(base+'/api/discovery/search?destination='+encodeURIComponent('عين دراهم')+'&sort=price_asc');
+ assert.equal(search.status,200);
+ const matched=await search.json();assert.ok(matched.items.some(x=>x.id===pid));assert.ok(matched.total>=1);
+ const unavailable=await fetch(base+'/api/discovery/search?checkIn='+date(90)+'&checkOut='+date(94));
+ assert.ok(!(await unavailable.json()).items.some(x=>x.id===pid),'Booked stay leaked into available search');
+ assert.ok((await other.rpc('manage_calendar_subscription',{p_id:pid,p_rotate:true})).error);
+ const token=check(await host.rpc('manage_calendar_subscription',{p_id:pid,p_rotate:true}));assert.match(token,/^[a-f0-9]{64}$/);
+ const subscribed=await fetch(base+'/api/calendar/feed/'+token);assert.equal(subscribed.status,200);
+ assert.match(await subscribed.text(),/SUMMARY:Unavailable/);
+ const replacement=check(await host.rpc('manage_calendar_subscription',{p_id:pid,p_rotate:true}));assert.notEqual(token,replacement);
+ assert.equal((await fetch(base+'/api/calendar/feed/'+token)).status,404);
+ check(await host.rpc('manage_calendar_subscription',{p_id:pid,p_rotate:false}));
+ assert.equal((await fetch(base+'/api/calendar/feed/'+replacement)).status,404);
+ console.log('PASS: connected search UI, date filtering, secret calendar subscription, rotation and revocation');
 }catch(error){
  for(const [role,p] of Object.entries(pages)){
   const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');
