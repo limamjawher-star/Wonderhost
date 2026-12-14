@@ -13,6 +13,7 @@ export async function GET() {
       tndMinorDigits: 3,
       discoveryVersion:'server-v1',
       calendarSubscriptionVersion:'revocable-v1',
+      remoteCalendarVersion:'preview-v1',
     },
     { status: env.configError ? 503 : 200 }
   );

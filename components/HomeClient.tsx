@@ -25,6 +25,7 @@ import { SearchBar } from './SearchBar';
 import { StayImage } from './StayImage';
 import { activeOfferDiscount } from '@/lib/pricing';
 import { TUNISIA_DESTINATIONS } from '@/config/tunisia-market';
+import { TUNISIA_EDITORIAL } from '@/config/tunisia-editorial';
 import { convertMinorUnits } from '@/lib/currency';
 
 function CategoryIcon({ category }: { category: PropertyCategory }) {
@@ -289,7 +290,7 @@ export function HomeClient() {
               className="group block"
             >
               <div className="rounded-xl overflow-hidden bg-wh-cream border border-wh-border aspect-[4/3]">
-                {destinationPhotos.get(dest.city) ? <StayImage src={destinationPhotos.get(dest.city)!.images[0]} alt={destinationPhotos.get(dest.city)!.title} category={destinationPhotos.get(dest.city)!.category} aspectClass="aspect-[4/3]"/> :
+                {TUNISIA_EDITORIAL[dest.city] ? <StayImage src={TUNISIA_EDITORIAL[dest.city].src} alt={TUNISIA_EDITORIAL[dest.city].alt} category="beachfront" aspectClass="aspect-[4/3]"/> : destinationPhotos.get(dest.city) ? <StayImage src={destinationPhotos.get(dest.city)!.images[0]} alt={destinationPhotos.get(dest.city)!.title} category={destinationPhotos.get(dest.city)!.category} aspectClass="aspect-[4/3]"/> :
                   <div className="h-full flex flex-col items-center justify-center gap-2 text-wh-navy group-hover:bg-wh-navy group-hover:text-white transition-colors"><Compass className="w-8 h-8" strokeWidth={1.5} aria-hidden="true"/><span className="text-xs">{t('destinationExplore')}</span></div>}
               </div>
               <div className="pt-2.5">
@@ -297,10 +298,12 @@ export function HomeClient() {
                   {dest.city}
                 </div>
                 <div className="text-xs text-wh-muted">{dest.region} · Tunisia</div>
+                {TUNISIA_EDITORIAL[dest.city]&&<div className="text-[10px] text-wh-muted">Destination photo · {TUNISIA_EDITORIAL[dest.city].credit} · {TUNISIA_EDITORIAL[dest.city].license}</div>}
               </div>
             </Link>
           ))}
         </div>
+        <p className="mt-4 text-xs text-wh-muted">Editorial photography: <a href={TUNISIA_EDITORIAL.Djerba.source} className="underline" target="_blank" rel="noreferrer">Djerba beach by Benoît Prieur</a> · <a href={TUNISIA_EDITORIAL.Djerba.licenseUrl} target="_blank" rel="noreferrer" className="underline">CC0 1.0</a>. Destination photos are not accommodation photos.</p>
       </section>
 
       {/* Weekend escapes */}

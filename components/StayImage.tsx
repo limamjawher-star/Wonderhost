@@ -24,6 +24,7 @@ export function canUseNextImage(src: string): boolean {
     return (
       parsed.hostname === 'images.unsplash.com' ||
       parsed.hostname === 'picsum.photos' ||
+      (parsed.hostname==='upload.wikimedia.org'&&parsed.pathname==='/wikipedia/commons/d/dc/Beach_at_Djerba.jpg'&&!parsed.search) ||
       (parsed.hostname.endsWith('.supabase.co') && parsed.pathname.startsWith('/storage/v1/object/public/'))
     );
   } catch {
