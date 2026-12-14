@@ -59,15 +59,18 @@ try {
   assert.equal(await page.locator('input[type=number]').filter({visible:true}).nth(1).inputValue(),'1');
   console.log('PASS: search guest selection preserved into booking');
   await page.setViewportSize({width:390,height:844});
-  await page.goto(base);
+  // Test application readiness, not completion of unrelated external resources.
+  const homeResponse = await page.goto(base, { waitUntil: 'domcontentloaded' });
+  assert.ok(homeResponse?.ok(), 'Mobile homepage must return a successful HTTP response');
   await page.locator('html[data-wh-ready=true]').waitFor();
+  await page.locator('body').waitFor({ state: 'visible' });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   console.log('PASS: discovery filters, sorting, map markers, locale/RTL and currency persistence, mobile home');
   const metrics = await page.evaluate(() => {
     const nav = performance.getEntriesByType('navigation')[0];
     const resources = performance.getEntriesByType('resource');
     const sameOriginScripts = resources.filter(r => r.name.startsWith(location.origin) && (r.initiatorType === 'script' || r.name.includes('/_next/static/chunks/')));
-    return {domContentLoadedMs:Math.round(nav.domContentLoadedEventEnd),loadEventMs:Math.round(nav.loadEventEnd),scriptRequests:sameOriginScripts.length,scriptTransferBytes:sameOriginScripts.reduce((n,r)=>n+r.transferSize,0),viewport:innerWidth};
+    return {domContentLoadedMs:Math.round(nav.domContentLoadedEventEnd),loadEventMs:nav.loadEventEnd > 0 ? Math.round(nav.loadEventEnd) : null,scriptRequests:sameOriginScripts.length,scriptTransferBytes:sameOriginScripts.reduce((n,r)=>n+r.transferSize,0),viewport:innerWidth};
   });
   console.log('LOCAL_PERFORMANCE ' + JSON.stringify(metrics));
 } finally {await browser.close();}
