@@ -174,3 +174,10 @@ test('host onboarding zod schemas validate each step strictly', () => {
   });
   assert.equal(validPricing.success, true);
 });
+
+
+test('TND has three minor digits and precise conversion',()=>{
+ assert.equal(convertMinorUnits(10000,'USD','TND'),312000);
+ assert.equal(convertMinorUnits(312000,'TND','USD'),10000);
+ assert.equal(formatMoney(1001,'TND','fr','TND'),new Intl.NumberFormat('fr-TN',{style:'currency',currency:'TND',minimumFractionDigits:3,maximumFractionDigits:3}).format(1.001));
+});

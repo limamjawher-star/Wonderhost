@@ -259,7 +259,7 @@ test('host reports isolate ownership, clip month nights, keep native currencies 
  const base={...SEED_RESERVATIONS[0],propertyId:prop.id,hostId:prop.hostId,status:'confirmed' as const,checkIn:'2027-01-30',checkOut:'2027-02-03',totalMinor:40000,taxesMinor:1000,serviceFeeMinor:2000,nightlyRateMinor:10000,currencyCode:'USD' as const};
  const second={...base,id:'second',checkIn:'2027-02-05',checkOut:'2027-02-07',currencyCode:'EUR' as const,totalMinor:24000};
  const report=buildHostReport(prop.hostId,[prop],[base,second,{...base,id:'foreign',hostId:'different-host'},{...base,id:'pending',status:'pending'}],'2027-02');
- assert.ok(report);assert.equal(report.booked,4);assert.equal(report.capacity,28);assert.equal(report.occupancy,14);assert.equal(report.rows[0].arrivals,1);assert.equal(report.currencies.length,2);assert.equal(report.currencies.find(r=>r.currency==='USD')?.quoteMinor,0);assert.equal(report.currencies.find(r=>r.currency==='EUR')?.quoteMinor,21000);assert.equal(monthWindow('2028-02')?.days,29);assert.equal(monthWindow('2027-13'),null);assert.equal(nativeAmount(12345,'TND'),'123.45');assert.ok(safeCsv([['=HYPERLINK("x")']]).startsWith('"\'=HYPERLINK'));assert.ok(!reservationCsv([{...base,guestEmail:'private@example.test'}]).includes('private@example.test'));
+ assert.ok(report);assert.equal(report.booked,4);assert.equal(report.capacity,28);assert.equal(report.occupancy,14);assert.equal(report.rows[0].arrivals,1);assert.equal(report.currencies.length,2);assert.equal(report.currencies.find(r=>r.currency==='USD')?.quoteMinor,0);assert.equal(report.currencies.find(r=>r.currency==='EUR')?.quoteMinor,21000);assert.equal(monthWindow('2028-02')?.days,29);assert.equal(monthWindow('2027-13'),null);assert.equal(nativeAmount(12345,'TND'),'12.345');assert.ok(safeCsv([['=HYPERLINK("x")']]).startsWith('"\'=HYPERLINK'));assert.ok(!reservationCsv([{...base,guestEmail:'private@example.test'}]).includes('private@example.test'));
 });
 
 test('trip selection carries valid dates and guests while rejecting malformed URL values',()=>{const trip=parseTripSelection({checkIn:'2027-02-01',checkOut:'2027-02-05',adults:'2',children:'1',infants:'0'});assert.equal(trip.checkIn,'2027-02-01');assert.equal(trip.children,1);assert.equal(stayHref('garden-villa',trip),'/stays/garden-villa?checkIn=2027-02-01&checkOut=2027-02-05&adults=2&children=1&infants=0');const bad=parseTripSelection({checkIn:'2027-02-30',checkOut:'2027-03-05',adults:'-2',children:['1','2'],infants:'999'});assert.equal(bad.checkIn,'');assert.equal(bad.adults,2);assert.equal(bad.children,0);assert.equal(bad.infants,0);});
@@ -301,4 +301,11 @@ test('local destination suggestions work without inventory and Arabic aliases ma
  assert.ok(filterLocal(local,{...LOCAL_FILTERS,destination:'عين دراهم'}).length>0);
  assert.ok(filterLocal(local,{...LOCAL_FILTERS,destination:'Aïn Draham'}).length>0);
  assert.equal(filterLocal(local,{...LOCAL_FILTERS,destination:'Bali'}).length,0);
+});
+
+import {majorToMinor,minorToMajor} from './currency';
+test('native millime entry roundtrips without FX conversion',()=>{
+ assert.equal(majorToMinor(150.501,'TND'),150501);
+ assert.equal(minorToMajor(150501,'TND'),150.501);
+ assert.throws(()=>majorToMinor(-1,'TND'));
 });

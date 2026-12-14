@@ -36,8 +36,14 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 check(await host.storage.from('property-photos-private').upload(photoPath,png,{contentType:'image/png',upsert:false}));
 assert.ok((await other.storage.from('property-photos-private').download(photoPath)).error,'Private draft image leaked');
 assert.ok((await other.storage.from('property-photos-private').upload(photoPath,png,{contentType:'image/png',upsert:true})).error,'Cross-account object overwrite allowed');
-const payload={id:pid,slug,title,category:'villa',city:'Ain Draham',region:'Jendouba',country:'Tunisia',timezone:'Africa/Tunis',bedrooms:2,beds:2,bathrooms:1,maxGuests:4,minStayNights:2,cancellationPolicy:'moderate',instantBook:false,description:'Integration test accommodation with a peaceful garden and terrace.',baseNightlyMinor:14500,cleaningFeeMinor:4500,currencyCode:'USD',photoPaths:[photoPath],amenities:['wifi','kitchen'],experienceTags:['nature'],houseRules:['No smoking'],seasonalRates:[]};
+const payload={id:pid,slug,title,category:'villa',city:'Ain Draham',region:'Jendouba',country:'Tunisia',timezone:'Africa/Tunis',bedrooms:2,beds:2,bathrooms:1,maxGuests:4,minStayNights:2,cancellationPolicy:'moderate',instantBook:false,description:'Integration test accommodation with a peaceful garden and terrace.',baseNightlyMinor:145001,cleaningFeeMinor:45001,currencyCode:'TND',currencyMinorDigits:3,photoPaths:[photoPath],amenities:['wifi','kitchen'],experienceTags:['nature'],houseRules:['No smoking'],seasonalRates:[]};
+assert.ok((await host.rpc('save_listing',{p_payload:{...payload,currencyMinorDigits:2},p_submit:true})).error,'Old TND client must fail');
+assert.ok((await host.rpc('save_listing',{p_payload:{...payload,country:'France',timezone:'Europe/Paris'},p_submit:true})).error,'Foreign listing must fail');
 assert.equal(check(await host.rpc('save_listing',{p_payload:payload,p_submit:true})),pid);
+assert.ok((await host.rpc('edit_listing',{p_id:pid,p_patch:{baseNightlyMinor:14500}})).error,'Old TND price edit must fail');
+check(await host.rpc('edit_listing',{p_id:pid,p_patch:{baseNightlyMinor:145001,currencyMinorDigits:3}}));
+const stored=check(await host.from('property_pricing').select('base_nightly_minor,currency_code').eq('property_id',pid).single());
+assert.equal(Number(stored.base_nightly_minor),145001);assert.equal(stored.currency_code,'TND');
 assert.equal(check(await client().from('properties').select('id').eq('id',pid)).length,0);
 const photoEndpoint='http://127.0.0.1:3000/api/media/property?path='+encodeURIComponent(photoPath);
 assert.equal((await fetch(photoEndpoint,{redirect:'manual'})).status,404,'Unpublished photo must not be signed for anonymous users');
@@ -86,7 +92,7 @@ try{
  await form.getByPlaceholder('Optional note for host...').fill('Connected browser booking');
  await form.getByRole('button',{name:'Request to book',exact:true}).click();
  await a.getByRole('link',{name:'View my trips',exact:true}).first().waitFor();
- const res=check(await guest.from('reservations').select('id,status').eq('property_id',pid)).find(r=>r.status==='pending');assert.ok(res);
+ const res=check(await guest.from('reservations').select('id,status,currency_code,total_minor').eq('property_id',pid)).find(r=>r.status==='pending');assert.ok(res);assert.equal(res.currency_code,'TND');assert.ok(Number(res.total_minor)>580000);
  assert.equal(check(await other.from('reservations').select('id').eq('id',res.id)).length,0);
  await go(h,'/host/dashboard');
  console.log('Host workspace URL:',new URL(h.url()).pathname);

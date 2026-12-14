@@ -19,7 +19,7 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
   EUR: { code: 'EUR', symbol: '€', name: 'Euro', minorDigits: 2, demoRateFromUsd: 0.92 },
   GBP: { code: 'GBP', symbol: '£', name: 'British Pound', minorDigits: 2, demoRateFromUsd: 0.79 },
   AED: { code: 'AED', symbol: 'AED', name: 'UAE Dirham', minorDigits: 2, demoRateFromUsd: 3.67 },
-  TND: { code: 'TND', symbol: 'DT', name: 'Tunisian Dinar', minorDigits: 2, demoRateFromUsd: 3.12 },
+  TND: { code: 'TND', symbol: 'DT', name: 'Tunisian Dinar', minorDigits: 3, demoRateFromUsd: 3.12 },
   CAD: { code: 'CAD', symbol: 'CA$', name: 'Canadian Dollar', minorDigits: 2, demoRateFromUsd: 1.38 },
   CHF: { code: 'CHF', symbol: 'CHF', name: 'Swiss Franc', minorDigits: 2, demoRateFromUsd: 0.88 },
   AUD: { code: 'AUD', symbol: 'A$', name: 'Australian Dollar', minorDigits: 2, demoRateFromUsd: 1.53 },

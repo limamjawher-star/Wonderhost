@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { AMENITIES, PROPERTY_CATEGORIES } from '@/config/platform';
+import { majorToMinor, minorToMajor } from '@/lib/currency';
 import { TUNISIA_DESTINATIONS, TUNISIA_GOVERNORATES, isTunisiaStay } from '@/config/tunisia-market';
 import type { AmenityKey, Property, PropertyCategory, SeasonalRate } from '@/data/types';
 import { useApp } from '@/i18n/context';
@@ -47,8 +48,8 @@ interface OnboardingDraft {
   photos: string[];
   description: string;
   highlights: string[];
-  nightlyUsd: number;
-  cleaningFeeUsd: number;
+  nightlyTnd: number;
+  cleaningFeeTnd: number;
   seasonalRates: SeasonalRate[];
   instantBook: boolean;
   blockedInitialDates: string[];
@@ -75,8 +76,8 @@ const INITIAL_DRAFT: OnboardingDraft = {
   photos: ['/images/stays/hero-villa.jpg'],
   description: '',
   highlights: ['Quiet architectural sanctuary surrounded by nature'],
-  nightlyUsd: 145,
-  cleaningFeeUsd: 45,
+  nightlyTnd: 150,
+  cleaningFeeTnd: 30,
   seasonalRates: [],
   instantBook: false,
   blockedInitialDates: [],
@@ -122,12 +123,12 @@ export default function HostOnboardingPage() {
   const [seasonLabel, setSeasonLabel] = useState('');
   const [seasonStart, setSeasonStart] = useState('');
   const [seasonEnd, setSeasonEnd] = useState('');
-  const [seasonPriceUsd, setSeasonPriceUsd] = useState(185);
+  const [seasonPriceTnd, setSeasonPriceTnd] = useState(185);
   const [submittedProp, setSubmittedProp] = useState<Property | null>(null);
   const [saving,setSaving]=useState(false);
   const connectedListingId=useRef<string | null>(null);
 
-  const draftKey = STORAGE_KEYS.onboardingDraft + ':' + localScope(user);
+  const draftKey = STORAGE_KEYS.onboardingDraft + ':millimes-v1:' + localScope(user);
   useEffect(() => {
     if (!hydrated) return;
     queueMicrotask(() => {
@@ -162,7 +163,7 @@ export default function HostOnboardingPage() {
       { amenities: draft.amenities, wifiMbps: draft.wifiMbps },
       { photos: draft.photos },
       { description: draft.description, highlights: draft.highlights },
-      { nightlyUsd: draft.nightlyUsd, cleaningFeeUsd: draft.cleaningFeeUsd },
+      { nightlyUsd: draft.nightlyTnd / 3.12, cleaningFeeUsd: draft.cleaningFeeTnd / 3.12 },
       { instantBook: draft.instantBook, blockedInitialDates: draft.blockedInitialDates },
       { cancellationPolicy: draft.cancellationPolicy, houseRules: draft.houseRules },
       { confirmDemoTruthfulness: draft.confirmDemoTruthfulness },
@@ -212,9 +213,9 @@ export default function HostOnboardingPage() {
       lat: nearby?.lat ?? 0,
       lng: nearby?.lng ?? 0,
       mapLocationKnown: Boolean(nearby),
-      baseNightlyMinor: Math.round(draft.nightlyUsd * 100),
-      cleaningFeeMinor: Math.round(draft.cleaningFeeUsd * 100),
-      currencyCode: 'USD',
+      baseNightlyMinor: majorToMinor(draft.nightlyTnd,'TND'),
+      cleaningFeeMinor: majorToMinor(draft.cleaningFeeTnd,'TND'),
+      currencyCode: 'TND',
       bedrooms: draft.bedrooms,
       beds: draft.beds,
       bathrooms: draft.bathrooms,
@@ -740,22 +741,24 @@ export default function HostOnboardingPage() {
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-wh-navy">Base nightly price (USD)</span>
+                <span className="text-xs font-semibold text-wh-navy">Base nightly price (TND)</span>
                 <input
                   type="number"
-                  min={15}
-                  value={draft.nightlyUsd}
-                  onChange={(e) => updateDraft({ nightlyUsd: Number(e.target.value) })}
+                  min={46.8}
+                  step={0.001}
+                  value={draft.nightlyTnd}
+                  onChange={(e) => updateDraft({ nightlyTnd: Number(e.target.value) })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm tabular-nums"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-wh-navy">Cleaning fee (USD)</span>
+                <span className="text-xs font-semibold text-wh-navy">Cleaning fee (TND)</span>
                 <input
                   type="number"
                   min={0}
-                  value={draft.cleaningFeeUsd}
-                  onChange={(e) => updateDraft({ cleaningFeeUsd: Number(e.target.value) })}
+                  step={0.001}
+                  value={draft.cleaningFeeTnd}
+                  onChange={(e) => updateDraft({ cleaningFeeTnd: Number(e.target.value) })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm tabular-nums"
                 />
               </label>
@@ -786,9 +789,10 @@ export default function HostOnboardingPage() {
                 <div className="flex gap-1.5">
                   <input
                     type="number"
-                    min={15}
-                    value={seasonPriceUsd}
-                    onChange={(e) => setSeasonPriceUsd(Number(e.target.value))}
+                    min={46.8}
+                    step={0.001}
+                    value={seasonPriceTnd}
+                    onChange={(e) => setSeasonPriceTnd(Number(e.target.value))}
                     className="w-full px-2.5 py-2 rounded-xl border border-wh-border bg-wh-white text-xs tabular-nums"
                   />
                   <button
@@ -802,7 +806,7 @@ export default function HostOnboardingPage() {
                         label: seasonLabel.trim(),
                         startDate: seasonStart,
                         endDate: seasonEnd,
-                        nightlyMinor: Math.round(seasonPriceUsd * 100),
+                        nightlyMinor: majorToMinor(seasonPriceTnd,'TND'),
                       };
                       if (!validateSeasonalRates([...draft.seasonalRates, rule])) { setError('Seasonal dates must not overlap and prices must be positive.'); return; }
                             updateDraft({ seasonalRates: [...draft.seasonalRates, rule] });
@@ -825,7 +829,7 @@ export default function HostOnboardingPage() {
                     >
                       <span>
                         <strong>{sr.label}</strong> ({sr.startDate} → {sr.endDate}) · $
-                        {(sr.nightlyMinor / 100).toFixed(0)}/night
+                        {minorToMajor(sr.nightlyMinor,'TND').toFixed(3)}/night
                       </span>
                       <button
                         type="button"
@@ -991,7 +995,7 @@ export default function HostOnboardingPage() {
                 {draft.maxGuests} guests
               </div>
               <div className="font-semibold tabular-nums">
-                ${draft.nightlyUsd} / night · ${draft.cleaningFeeUsd} cleaning fee
+                {draft.nightlyTnd.toFixed(3)} DT / night · {draft.cleaningFeeTnd.toFixed(3)} DT cleaning fee
                 {draft.seasonalRates.length > 0 &&
                   ` · ${draft.seasonalRates.length} seasonal rate(s)`}
               </div>

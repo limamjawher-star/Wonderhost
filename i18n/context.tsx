@@ -373,7 +373,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [connectedError, setConnectedError] = useState<string | null>(env.configError);
   const [locale, setLocaleState] = useState<Locale>('en');
-  const [currency, setCurrencyState] = useState<CurrencyCode>('USD');
+  const [currency, setCurrencyState] = useState<CurrencyCode>('TND');
   const [connectedFavorites, setFavorites] = useState<string[]>([]);
   const [localCollections, setLocalCollections] = useState<LocalCollections>({});
   const [connectedSavedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
@@ -461,7 +461,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         savedAudit,
       ] = await Promise.all([
         readLocalRecordWithMigration<Locale>(STORAGE_KEYS.locale, 'en'),
-        readLocalRecordWithMigration<CurrencyCode>(STORAGE_KEYS.currency, 'USD'),
+        readLocalRecordWithMigration<CurrencyCode>(STORAGE_KEYS.currency, 'TND'),
         readLocalRecordWithMigration<string[]>(STORAGE_KEYS.favorites, []),
         readLocalRecordWithMigration<SavedSearch[]>(STORAGE_KEYS.savedSearches, []),
         readLocalRecordWithMigration<string[]>(STORAGE_KEYS.recentlyViewed, []),
@@ -1416,7 +1416,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if(!result.ok){pushToast(result.error,'error');return false;}
           await refreshConnected.current().catch(()=>{});pushToast('Listing submitted for re-review','success');return true;
         }
-        const payload=JSON.parse(JSON.stringify(patch)) as Json;
+        const payload=JSON.parse(JSON.stringify({...patch,currencyMinorDigits:CURRENCIES[target.currencyCode].minorDigits})) as Json;
         const {error}=await supabase.rpc('edit_listing',{p_id:propertyId,p_patch:payload});
         if(connectedSession.current!==owner)return false;
         if(error){pushToast(error.message,'error');return false;}
