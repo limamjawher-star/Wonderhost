@@ -303,7 +303,7 @@ export function HomeClient() {
             </Link>
           ))}
         </div>
-        <p className="mt-4 text-xs text-wh-muted">Editorial photography: <a href={TUNISIA_EDITORIAL.Djerba.source} className="underline" target="_blank" rel="noreferrer">Djerba beach by Benoît Prieur</a> · <a href={TUNISIA_EDITORIAL.Djerba.licenseUrl} target="_blank" rel="noreferrer" className="underline">CC0 1.0</a>. Destination photos are not accommodation photos.</p>
+        <p className="mt-4 text-xs text-wh-muted">Editorial photography: {Object.entries(TUNISIA_EDITORIAL).map(([city,photo],i)=><React.Fragment key={city}>{i>0?' · ':''}<a href={photo.source} className="underline" target="_blank" rel="noreferrer">{city} — {photo.credit}</a> (<a href={photo.licenseUrl} target="_blank" rel="noreferrer" className="underline">{photo.license}</a>)</React.Fragment>)}. Destination photos are not accommodation photos.</p>
       </section>
 
       {/* Weekend escapes */}

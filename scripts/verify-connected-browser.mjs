@@ -248,6 +248,23 @@ try{
  }
  assert.equal((await h.request.post(remotePath,{headers:{Origin:'https://foreign.example'},data:'https://www.airbnb.com/calendar/ical/123.ics?s=example123'})).status(),403);
  console.log('PASS: remote calendar rejects unsupported destinations, unauthorized users and foreign origins without contacting external providers');
+ const fakeCipher='v1.'+'a'.repeat(16)+'.'+'b'.repeat(22)+'.'+'c'.repeat(60);
+ assert.ok((await other.rpc('manage_remote_calendar_job',{p_id:pid,p_ciphertext:fakeCipher,p_action:'enable'})).error);
+ assert.ok((await host.rpc('claim_remote_calendar_job',{})).error);
+ assert.equal(check(await host.rpc('manage_remote_calendar_job',{p_id:pid,p_ciphertext:fakeCipher,p_action:'enable'})).enabled,true);
+ const job=check(await service.rpc('claim_remote_calendar_job',{}));assert.equal(job.propertyId,pid);
+ assert.ok((await host.rpc('finish_remote_calendar_job',{p_id:pid,p_lease:job.lease,p_ranges:[],p_ok:false})).error);
+ assert.equal(check(await service.rpc('finish_remote_calendar_job',{p_id:pid,p_lease:job.lease,p_ranges:[{start:date(160),end:date(163)}],p_ok:true})),true);
+ assert.ok(check(await host.rpc('read_host_calendar_ranges',{p_id:pid})).some(x=>x.start_date===date(160)));
+ check(await host.rpc('manage_remote_calendar_job',{p_id:pid,p_ciphertext:fakeCipher,p_action:'enable'}));
+ const job2=check(await service.rpc('claim_remote_calendar_job',{}));
+ assert.equal(check(await service.rpc('finish_remote_calendar_job',{p_id:pid,p_lease:job2.lease,p_ranges:[{start:date(90),end:date(94)}],p_ok:true})),false);
+ assert.ok(check(await host.rpc('read_host_calendar_ranges',{p_id:pid})).some(x=>x.start_date===date(160)));
+ check(await host.rpc('replace_calendar_snapshot',{p_id:pid,p_ranges:[],p_clear:true}));
+ assert.equal(check(await host.rpc('manage_remote_calendar_job',{p_id:pid,p_ciphertext:'',p_action:'status'})).enabled,false);
+ assert.equal(check(await service.rpc('claim_remote_calendar_job',{})),null);
+ assert.equal((await h.request.post(base+'/api/calendar/scheduled?propertyId='+pid+'&action=enable',{headers:remoteHeaders,data:'https://www.airbnb.com/calendar/ical/123.ics?s=example123'})).status(),503);
+ console.log('PASS: restricted worker lease, atomic conflict rollback, manual override disables schedule, absent secrets fail closed');
 }catch(error){
  for(const [role,p] of Object.entries(pages)){
   const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');

@@ -688,6 +688,9 @@ export interface Database {
       edit_listing:{Args:{p_id:string;p_patch:Json};Returns:string};
       set_inventory_day:{Args:{p_id:string;p_date:string;p_available:boolean};Returns:boolean};
       public_calendar:{Args:Record<string,never>;Returns:{property_id:string;stay_date:string}[]};
+      manage_remote_calendar_job:{Args:{p_id:string;p_ciphertext:string;p_action:string};Returns:Json};
+      claim_remote_calendar_job:{Args:Record<string,never>;Returns:Json};
+      finish_remote_calendar_job:{Args:{p_id:string;p_lease:string;p_ranges:Json;p_ok:boolean};Returns:boolean};
       replace_calendar_snapshot:{Args:{p_id:string;p_ranges:Json;p_clear:boolean};Returns:number};
       read_host_calendar_ranges:{Args:{p_id:string};Returns:{start_date:string;end_date:string}[]};
       manage_calendar_subscription:{Args:{p_id:string;p_rotate:boolean};Returns:string|null};
