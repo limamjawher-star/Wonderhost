@@ -330,7 +330,7 @@ export default function HostDashboardPage() {
             >
               {user ? 'Return to account' : t('navSignIn')}
             </Link>
-            {user && !user.hostId && <button type="button" onClick={() => void activateHostProfile({ city: appMode === 'demo' ? 'Lisbon' : '', country: appMode === 'demo' ? 'Portugal' : '', bio: '' })} className="px-5 py-2.5 rounded-full border border-wh-border text-wh-navy text-xs font-semibold">{t('activateHostProfile')}</button>}
+            {user && !user.hostId && <button type="button" onClick={() => void activateHostProfile({ city: 'Tunis', country: 'Tunisia', bio: '' })} className="px-5 py-2.5 rounded-full border border-wh-border text-wh-navy text-xs font-semibold">{t('activateHostProfile')}</button>}
           </div>
         </div>
       </div>
@@ -1510,7 +1510,7 @@ export default function HostDashboardPage() {
                   <input
                     type="text"
                     value={editCountry}
-                    onChange={(e) => setEditCountry(e.target.value)}
+                    readOnly
                     className="w-full px-3 py-2 rounded-xl border border-wh-border text-sm"
                   />
                 </label>

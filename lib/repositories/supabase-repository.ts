@@ -80,7 +80,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         rating_avg, review_count, is_demo, created_at
       `
       )
-      .eq('is_demo',false);
+      .eq('is_demo',false).eq('country_name','Tunisia').eq('timezone','Africa/Tunis');
     if(!includeOwned) query=query.eq('status','published');
     const {data,error}=await query.order('created_at',{ascending:false}).order('id').range(offset, offset + CATALOG_PAGE_SIZE - 1);
 

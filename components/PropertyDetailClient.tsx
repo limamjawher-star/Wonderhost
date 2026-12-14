@@ -58,7 +58,6 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
     hydrated,
     connectedError,
     t,
-    properties,
     publishedProperties,
     platformSettings,
     hosts,
@@ -111,7 +110,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
 
   const similarStays = useMemo(() => {
     if (!property) return [];
-    return properties
+    return publishedProperties
       .filter(
         (p) =>
           p.status === 'published' &&
@@ -119,7 +118,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
           (p.city === property.city || p.category === property.category)
       )
       .slice(0, 4);
-  }, [properties, property]);
+  }, [publishedProperties, property]);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState(0);

@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { AMENITIES, PROPERTY_CATEGORIES } from '@/config/platform';
+import { TUNISIA_DESTINATIONS, isTunisiaStay } from '@/config/tunisia-market';
 import type { AmenityKey, Property, PropertyCategory, SeasonalRate } from '@/data/types';
 import { useApp } from '@/i18n/context';
 import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
@@ -131,7 +132,7 @@ export default function HostOnboardingPage() {
     if (!hydrated) return;
     queueMicrotask(() => {
       const saved = readStorage<OnboardingDraft | null>(draftKey, null);
-      setDraft(saved ? { ...INITIAL_DRAFT, ...saved, seasonalRates: saved.seasonalRates ?? [], photos:appMode==='connected'?saved.photos.filter(p=>p.startsWith('data:image/')):saved.photos } : appMode==='connected'?{...INITIAL_DRAFT,photos:[],highlights:[],city:'',region:'',country:''}:INITIAL_DRAFT);
+      setDraft(saved ? { ...INITIAL_DRAFT, ...saved, country:'Tunisia', timezone:'Africa/Tunis', seasonalRates: saved.seasonalRates ?? [], photos:appMode==='connected'?saved.photos.filter(p=>p.startsWith('data:image/')):saved.photos } : appMode==='connected'?{...INITIAL_DRAFT,photos:[],highlights:[],city:'',region:'',country:'Tunisia'}:INITIAL_DRAFT);
       connectedListingId.current=null;
       setSubmittedProp(null);
     });
@@ -147,6 +148,7 @@ export default function HostOnboardingPage() {
   };
 
   const validateCurrentStep = (s = draft.step): boolean => {
+    if(s===2 && !isTunisiaStay(draft)){setError('Only Tunisia properties using Africa/Tunis are accepted.');return false;}
     const payloads = [
       { category: draft.category },
       { city: draft.city, region: draft.region, country: draft.country, timezone: draft.timezone },
@@ -382,8 +384,10 @@ export default function HostOnboardingPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-wh-navy">City</span>
+              <datalist id="tn-cities">{TUNISIA_DESTINATIONS.map(d=><option key={d.city} value={d.city}>{d.region}</option>)}</datalist>
               <input
                 type="text"
+                list="tn-cities"
                 value={draft.city}
                 onChange={(e) => updateDraft({ city: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm"
@@ -403,7 +407,7 @@ export default function HostOnboardingPage() {
               <input
                 type="text"
                 value={draft.country}
-                onChange={(e) => updateDraft({ country: e.target.value })}
+                readOnly
                 className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm"
               />
             </label>
@@ -412,7 +416,7 @@ export default function HostOnboardingPage() {
               <input
                 type="text"
                 value={draft.timezone}
-                onChange={(e) => updateDraft({ timezone: e.target.value })}
+                readOnly
                 placeholder="Africa/Tunis"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm"
               />

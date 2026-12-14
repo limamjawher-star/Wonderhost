@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import {
   EXPERIENCE_TAGS,
-  POPULAR_DESTINATIONS,
   PROPERTY_CATEGORIES,
 } from '@/config/platform';
 import type { Property, PropertyCategory } from '@/data/types';
@@ -25,6 +24,8 @@ import { PropertyCard } from './PropertyCard';
 import { SearchBar } from './SearchBar';
 import { StayImage } from './StayImage';
 import { activeOfferDiscount } from '@/lib/pricing';
+import { TUNISIA_DESTINATIONS } from '@/config/tunisia-market';
+import { convertMinorUnits } from '@/lib/currency';
 
 function CategoryIcon({ category }: { category: PropertyCategory }) {
   const cls = 'w-5 h-5 text-wh-navy';
@@ -118,7 +119,7 @@ export function HomeClient() {
   const weekend = useMemo(
     () =>
       publishedProperties
-        .filter((p) => p.baseNightlyMinor <= 19500 && !p.selected)
+        .filter((p) => convertMinorUnits(p.baseNightlyMinor,p.currencyCode,'USD') <= 19500 && !p.selected)
         .slice(0, 4),
     [publishedProperties]
   );
@@ -277,26 +278,20 @@ export function HomeClient() {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          {POPULAR_DESTINATIONS.map((dest) => (
+          {TUNISIA_DESTINATIONS.map((dest) => (
             <Link
               key={dest.city}
               href={`/search?destination=${encodeURIComponent(dest.city)}`}
               className="group block"
             >
-              <div className="rounded-xl overflow-hidden bg-wh-cream">
-                <StayImage
-                  src={dest.image}
-                  alt={`${dest.city}, ${dest.country}`}
-                  category="villa"
-                  aspectClass="aspect-[4/3]"
-                  className="group-hover:scale-[1.03] transition-transform duration-300"
-                />
+              <div className="rounded-xl bg-wh-cream border border-wh-border aspect-[4/3] flex items-center justify-center text-wh-navy group-hover:bg-wh-navy group-hover:text-white transition-colors">
+                <Compass className="w-8 h-8" strokeWidth={1.5} aria-hidden="true"/>
               </div>
               <div className="pt-2.5">
                 <div className="font-serif-display text-lg font-semibold text-wh-navy leading-tight">
                   {dest.city}
                 </div>
-                <div className="text-xs text-wh-muted">{dest.country}</div>
+                <div className="text-xs text-wh-muted">{dest.region} · Tunisia</div>
               </div>
             </Link>
           ))}
@@ -371,7 +366,7 @@ export function HomeClient() {
           <div className="lg:col-span-5 min-h-[260px]">
             <StayImage
               src="/images/stays/riad.jpg"
-              alt="Sunlit riad courtyard listed by an independent WonderHost"
+              alt="Illustrative accommodation courtyard"
               category="guesthouse"
               aspectClass="aspect-[4/3] lg:h-full lg:aspect-auto"
             />

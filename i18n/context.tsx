@@ -10,6 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { CURRENCIES, SUBSCRIPTION_PLANS } from '@/config/platform';
+import { isTunisiaStay, marketProperties } from '@/config/tunisia-market';
 import { SEED_HOSTS } from '@/data/hosts';
 import { SEED_PROPERTIES } from '@/data/properties';
 import {
@@ -96,6 +97,8 @@ export type PropertyOverride = Partial<
   >
 > & { specialOffer?: Property['specialOffer'] | null };
 
+// Fictional local moderation fixture, never inserted into hosted data.
+const TUNISIA_PENDING_SAMPLE: Property = {...SEED_PROPERTIES[0], id:'prop-tn-review', slug:'sample-forest-guesthouse-ain-draham', title:'Sample Forest Guesthouse', status:'pending_review', selected:false, rating:0, reviewCount:0, instantBook:false, specialOffer:undefined};
 export const SEED_USERS: UserAccount[] = [
   {
     id: 'user-traveler-1',
@@ -106,7 +109,7 @@ export const SEED_USERS: UserAccount[] = [
     preferredLocale: 'en',
     preferredCurrency: 'USD',
     phone: '+216 20 111 222',
-    bio: 'Architectural stays enthusiast exploring the Mediterranean and Alps.',
+    bio: 'Architectural stays enthusiast exploring Tunisia.',
     status: 'active',
     createdAt: '2025-04-10T10:00:00Z',
     isDemoAccount: true,
@@ -388,7 +391,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [connectedProperties, setConnectedProperties] = useState<Property[]>([]);
   const [propertyOverrides, setPropertyOverrides] = useState<Record<string, PropertyOverride>>({});
   const [reservations, setReservations] = useState<Reservation[]>(
-    appMode === 'demo' ? SEED_RESERVATIONS : []
+    appMode === 'demo' ? SEED_RESERVATIONS.filter(r=>SEED_PROPERTIES.some(p=>p.id===r.propertyId&&isTunisiaStay(p))) : []
   );
   const [blockedDates, setBlockedDates] = useState<BlockedDate[]>(
     appMode === 'demo' ? SEED_BLOCKED_DATES : []
@@ -500,12 +503,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setUser(restoredUser);
       setUsers(savedUsers.length > 0 ? savedUsers : SEED_USERS);
       setHosts(savedHosts.length > 0 ? savedHosts : SEED_HOSTS);
-      setReservations(savedRes);
+      const localIds=new Set([...savedCustom,...SEED_PROPERTIES,TUNISIA_PENDING_SAMPLE].filter(isTunisiaStay).map(p=>p.id));
+      setReservations(savedRes.filter(r=>localIds.has(r.propertyId)));
       setCustomProperties(savedCustom);
       setPropertyOverrides(savedOverrides);
-      setBlockedDates(savedBlocked);
-      setThreads(savedThreads);
-      setReviews(savedReviews);
+      setBlockedDates(savedBlocked.filter(r=>localIds.has(r.propertyId)));
+      setThreads(savedThreads.filter(r=>localIds.has(r.propertyId)));
+      setReviews(savedReviews.filter(r=>localIds.has(r.propertyId)));
       setNotifications(savedNotifs);
       setPlatformSettings({
         ...DEFAULT_PLATFORM_SETTINGS,
@@ -953,8 +957,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           userId,
           slug: `${slugBase || 'host'}-${String(Date.now()).slice(-4)}`,
           name: params.name.trim(),
-          city: params.city?.trim() || 'Lisbon',
-          country: params.country?.trim() || 'Portugal',
+          city: params.city?.trim() || 'Tunis',
+          country: params.country?.trim() || 'Tunisia',
           joinedYear: new Date().getFullYear(),
           responseRate: 100,
           responseTimeHours: 1,
@@ -1178,8 +1182,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         userId: user.id,
         slug: `${slugBase || 'host'}-${String(Date.now()).slice(-4)}`,
         name: user.name,
-        city: params.city.trim() || 'Lisbon',
-        country: params.country.trim() || 'Portugal',
+        city: params.city.trim() || 'Tunis',
+        country: params.country.trim() || 'Tunisia',
         joinedYear: new Date().getFullYear(),
         responseRate: 100,
         responseTimeHours: 1,
@@ -1277,9 +1281,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const properties = useMemo(() => {
     if (appMode === 'connected') {
-      return connectedProperties;
+      return marketProperties(connectedProperties);
     }
-    const combined = [...customProperties, ...SEED_PROPERTIES];
+    const combined = [...customProperties, ...SEED_PROPERTIES, TUNISIA_PENDING_SAMPLE];
     return combined.map((p) => {
       const ov = propertyOverrides[p.id];
       const merged: Property = ov
@@ -1303,7 +1307,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         rating: ratingStats.rating,
         reviewCount: ratingStats.reviewCount,
       };
-    });
+    }).filter(isTunisiaStay);
   }, [appMode, connectedProperties, customProperties, propertyOverrides, reviews]);
 
   const publishedProperties = useMemo(
@@ -1313,6 +1317,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const submitHostProperty = useCallback(
     async (newProp: Property, initialBlocks: string[] = []) => {
+      if(!isTunisiaStay(newProp)){pushToast('Only properties in Tunisia using Africa/Tunis are accepted during the beta.','error');return false;}
       if (appMode === 'connected') {
         const supabase=getSupabaseBrowserClient();
         if(!supabase || !user || connectedSession.current!==user.id || !ownsHost(user,newProp.hostId) || !user.roles?.includes('host') || hosts.some(h=>h.id===newProp.hostId && h.status==='suspended')){pushToast('An active host profile is required.','error');return false;}
@@ -1391,6 +1396,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const owner=user.id;
         const target=properties.find(p=>p.id===propertyId);
         if(!target)return false;
+        if(!isTunisiaStay({...target,...patch})){pushToast('Only properties in Tunisia are accepted.','error');return false;}
         if(actorIsAdmin){
           if(!isActiveAdmin(user))return false;
           const nextStatus=(patch.status ?? target.status) as DbPropertyStatus;
@@ -1418,6 +1424,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       const target = properties.find((p) => p.id === propertyId);
       if (!target || (actorIsAdmin ? !isActiveAdmin(user) : !ownsHost(user, target.hostId))) return false;
+      if(!isTunisiaStay({...target,...patch})){pushToast('Only properties in Tunisia are accepted.','error');return false;}
       if (!actorIsAdmin && patch.selected !== undefined) return false;
       if (!actorIsAdmin && patch.status && !(patch.status === 'paused' && target.status === 'published') && !(patch.status === 'pending_review' && ['draft', 'paused', 'changes_requested', 'rejected'].includes(target.status)) && patch.status !== 'archived') return false;
       if ((patch.baseNightlyMinor !== undefined && (!Number.isSafeInteger(patch.baseNightlyMinor) || patch.baseNightlyMinor < 1)) || (patch.cleaningFeeMinor !== undefined && (!Number.isSafeInteger(patch.cleaningFeeMinor) || patch.cleaningFeeMinor < 0)) || (patch.seasonalRates && !validateSeasonalRates(patch.seasonalRates))) {

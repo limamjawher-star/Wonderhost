@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getAppMode } from '@/lib/env';
 import { SEED_PROPERTIES } from '@/data/properties';
+import { isTunisiaStay } from '@/config/tunisia-market';
 import { PropertyDetailClient } from '@/components/PropertyDetailClient';
 import {parseTripSelection} from '@/lib/trip-selection';
 
@@ -10,7 +11,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const prop = getAppMode()==='connected'?undefined:SEED_PROPERTIES.find((p) => p.slug === slug && p.status === 'published');
+  const prop = getAppMode()==='connected'?undefined:SEED_PROPERTIES.find((p) => p.slug === slug && p.status === 'published' && isTunisiaStay(p));
   if (!prop) {
     return {
       title: 'Stay details',
