@@ -17,6 +17,24 @@ import type {
   TransitionReservationInput,
 } from './types';
 
+const CATALOG_PAGE_SIZE = 40;
+const RELATED_PAGE_SIZE = 200;
+
+type PageError = { code: string; message: string };
+type PageResponse<T> = { data: T[] | null; error: PageError | null };
+
+/** Fetch all ordered pages; propagate any error rather than treating a partial result as complete. */
+export async function readOrderedPages<T>(read: (from: number, to: number) => PromiseLike<PageResponse<T>>, size = RELATED_PAGE_SIZE): Promise<PageResponse<T>> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += size) {
+    const page = await read(from, from + size - 1);
+    if (page.error) return { data: null, error: page.error };
+    if (!page.data) return { data: null, error: { code: 'PAGE_DATA_MISSING', message: 'Database page missing.' } };
+    rows.push(...page.data);
+    if (page.data.length < size) return { data: rows, error: null };
+  }
+}
+
 function mapDbCategory(slug: string): PropertyCategory {
   const valid: PropertyCategory[] = [
     'villa',
@@ -41,6 +59,16 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
   constructor(private readonly client: SupabaseClient<Database>) {}
 
   async listPublishedProperties(includeOwned = false): Promise<RepositoryResult<Property[]>> {
+    const properties: Property[] = [];
+    for (let offset = 0; ; offset += CATALOG_PAGE_SIZE) {
+      const page = await this.listPropertyPage(includeOwned, offset);
+      if (!page.ok) return page;
+      properties.push(...page.data);
+      if (page.data.length < CATALOG_PAGE_SIZE) return { ok: true, data: properties };
+    }
+  }
+
+  private async listPropertyPage(includeOwned: boolean, offset: number): Promise<RepositoryResult<Property[]>> {
     let query = this.client
       .from('properties')
       .select(
@@ -54,7 +82,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       )
       .eq('is_demo',false);
     if(!includeOwned) query=query.eq('status','published');
-    const {data,error}=await query.order('created_at',{ascending:false}).limit(200);
+    const {data,error}=await query.order('created_at',{ascending:false}).order('id').range(offset, offset + CATALOG_PAGE_SIZE - 1);
 
     if (error) {
       return { ok: false, code: error.code ?? 'DB_QUERY_FAILED', error: error.message };
@@ -65,18 +93,15 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       return { ok: true, data: [] };
     }
 
+    const today = new Date().toISOString().slice(0,10);
     const [pricingRes, imagesRes, amenityRes, experienceRes, ruleRes, rateRes, offerRes] = await Promise.all([
-      this.client.from('property_pricing').select('*').in('property_id', propIds),
-      this.client
-        .from('property_images')
-        .select('property_id, bucket_id, public_url, storage_path, sort_order')
-        .in('property_id', propIds)
-        .order('sort_order', { ascending: true }),
-      this.client.from('property_amenities').select('*').in('property_id',propIds),
-      this.client.from('property_experiences').select('*').in('property_id',propIds),
-      this.client.from('property_rules').select('*').in('property_id',propIds),
-      this.client.from('property_availability').select('*').in('property_id',propIds).not('override_nightly_minor','is',null).gte('stay_date',new Date().toISOString().slice(0,10)).limit(1000),
-      this.client.from('property_offers').select('*').in('property_id',propIds).eq('is_active',true).gte('valid_until',new Date().toISOString().slice(0,10)),
+      readOrderedPages((from,to)=>this.client.from('property_pricing').select('*').in('property_id',propIds).order('property_id').range(from,to)),
+      readOrderedPages((from,to)=>this.client.from('property_images').select('property_id,bucket_id,public_url,storage_path,sort_order').in('property_id',propIds).order('property_id').order('sort_order').order('id').range(from,to)),
+      readOrderedPages((from,to)=>this.client.from('property_amenities').select('*').in('property_id',propIds).order('property_id').order('amenity_slug').range(from,to)),
+      readOrderedPages((from,to)=>this.client.from('property_experiences').select('*').in('property_id',propIds).order('property_id').order('experience_slug').range(from,to)),
+      readOrderedPages((from,to)=>this.client.from('property_rules').select('*').in('property_id',propIds).order('id').range(from,to)),
+      readOrderedPages((from,to)=>this.client.from('property_availability').select('*').in('property_id',propIds).not('override_nightly_minor','is',null).gte('stay_date',today).order('property_id').order('stay_date').order('id').range(from,to)),
+      readOrderedPages((from,to)=>this.client.from('property_offers').select('*').in('property_id',propIds).eq('is_active',true).gte('valid_until',today).order('id').range(from,to)),
     ]);
 
     if (pricingRes.error) {
@@ -92,11 +117,8 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
     const pricingMap = new Map((pricingRes.data ?? []).map((pr) => [pr.property_id, pr]));
     const imageMap = new Map<string, string[]>();
     const imageRows=(imagesRes.data ?? []).filter(i=>i.bucket_id==='property-photos-private');
-    const signed= imageRows.length ? await this.client.storage.from('property-photos-private').createSignedUrls(imageRows.map(i=>i.storage_path),300) : {data:[],error:null};
-    if(signed.error)return {ok:false,code:'PHOTO_READ_FAILED',error:signed.error.message};
     for(const img of imageRows){
-      const url=signed.data?.find(i=>i.path===img.storage_path)?.signedUrl;
-      if(!url)continue;
+      const url = '/api/media/property?path=' + encodeURIComponent(img.storage_path);
       const list=imageMap.get(img.property_id) ?? [];
       list.push(url);imageMap.set(img.property_id,list);
     }
@@ -130,7 +152,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         rating: Number(row.rating_avg ?? 0),
         reviewCount: row.review_count ?? 0,
         images: imageMap.get(row.id) ?? [],
-        photoPaths:imageRows.filter(i=>i.property_id===row.id && signed.data?.some(s=>s.path===i.storage_path && s.signedUrl)).map(i=>i.storage_path),
+        photoPaths:imageRows.filter(i=>i.property_id===row.id).map(i=>i.storage_path),
         description: row.description,
         highlights: row.highlights ?? [],
         amenities: (amenityRes.data ?? []).filter(a=>a.property_id===row.id).map(a=>a.amenity_slug as AmenityKey),
@@ -229,10 +251,18 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
   }
 
   async readCalendar(properties:Property[]):Promise<RepositoryResult<BlockedDate[]>>{
-    const [calendar,own]=await Promise.all([this.client.rpc('public_calendar',{}),this.client.from('property_availability').select('property_id,stay_date').eq('is_available',false).limit(1000)]);
-    const err=calendar.error ?? own.error;if(err)return {ok:false,code:err.code,error:err.message};
-    const visible=new Set(properties.map(p=>p.id));
-    const rows=[...(calendar.data ?? []),...(own.data ?? [])].filter(r=>visible.has(r.property_id));
+    const rows: {property_id:string;stay_date:string}[] = [];
+    // Scope REST reads to small sets of visible properties. The existing public RPC
+    // still computes its 365-day horizon in PostgreSQL; booking RPC remains authoritative.
+    for (let offset=0;offset<properties.length;offset+=CATALOG_PAGE_SIZE) {
+      const ids=properties.slice(offset,offset+CATALOG_PAGE_SIZE).map(p=>p.id);
+      const [calendar,own]=await Promise.all([
+        readOrderedPages((from,to)=>this.client.rpc('public_calendar',{}).in('property_id',ids).order('property_id').order('stay_date').range(from,to)),
+        readOrderedPages((from,to)=>this.client.from('property_availability').select('property_id,stay_date').in('property_id',ids).eq('is_available',false).order('property_id').order('stay_date').range(from,to)),
+      ]);
+      const err=calendar.error ?? own.error;if(err)return {ok:false,code:err.code,error:err.message};
+      rows.push(...(calendar.data ?? []),...(own.data ?? []));
+    }
     return {ok:true,data:Array.from(new Map(rows.map(r=>[r.property_id+':'+r.stay_date,{id:r.property_id+':'+r.stay_date,propertyId:r.property_id,date:r.stay_date,reason:'Unavailable'}])).values())};
   }
 

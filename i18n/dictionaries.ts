@@ -1183,3 +1183,10 @@ export function translate(
   }
   return text;
 }
+
+// Shared, typed marketplace comparison strings.
+export const COMPARISON_LABELS={
+ en:{compare:'Compare stays',add:'Compare',remove:'Remove from comparison',clear:'Clear comparison',limit:'Choose up to three stays',night:'Nightly from',total:'Estimated stay total',unavailable:'Unavailable for these dates or guests',guests:'Guests',rooms:'Bedrooms',baths:'Bathrooms',rating:'Guest rating',none:'No reviews yet',min:'Minimum nights',policy:'Cancellation',amenities:'Amenities',open:'View stay',note:'Original listing currencies. Estimates include cleaning, estimated taxes and service fees. Final availability and price are verified at booking.',flexible:'Flexible',moderate:'Moderate',strict:'Strict'},
+ fr:{compare:'Comparer les séjours',add:'Comparer',remove:'Retirer de la comparaison',clear:'Effacer la comparaison',limit:'Choisissez jusqu’à trois séjours',night:'Prix par nuit à partir de',total:'Total estimé du séjour',unavailable:'Indisponible pour ces dates ou voyageurs',guests:'Voyageurs',rooms:'Chambres',baths:'Salles de bain',rating:'Note des voyageurs',none:'Aucun avis',min:'Nuits minimum',policy:'Annulation',amenities:'Équipements',open:'Voir le séjour',note:'Devis dans la devise du logement, incluant ménage, taxes estimées et frais de service. Prix et disponibilité confirmés lors de la réservation.',flexible:'Flexible',moderate:'Modérée',strict:'Stricte'},
+ ar:{compare:'مقارنة الإقامات',add:'مقارنة',remove:'إزالة من المقارنة',clear:'مسح المقارنة',limit:'اختر ما يصل إلى ثلاث إقامات',night:'سعر الليلة ابتداءً من',total:'إجمالي الإقامة التقديري',unavailable:'غير متاح لهذه التواريخ أو الضيوف',guests:'الضيوف',rooms:'غرف النوم',baths:'الحمامات',rating:'تقييم الضيوف',none:'لا توجد تقييمات',min:'الحد الأدنى لليالي',policy:'الإلغاء',amenities:'المرافق',open:'عرض الإقامة',note:'الأسعار بعملة العقار، وتشمل التنظيف والضرائب التقديرية ورسوم الخدمة. يتم التحقق من السعر والتوفر عند الحجز.',flexible:'مرنة',moderate:'متوسطة',strict:'صارمة'}
+} as const;

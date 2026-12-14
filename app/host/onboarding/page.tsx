@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -600,10 +602,13 @@ export default function HostOnboardingPage() {
                   className="rounded-xl overflow-hidden border border-wh-border bg-wh-white flex flex-col"
                 >
                   <div className="relative aspect-[4/3] bg-wh-cream">
-                    <img
+                    <Image
                       src={src}
                       alt={`Listing preview ${i + 1}`}
-                      className="w-full h-full object-cover"
+                      fill
+                      unoptimized
+                      sizes="(max-width: 640px) 50vw, 180px"
+                      className="object-cover"
                     />
                     {i === 0 && (
                       <span className="absolute top-2 start-2 px-2.5 py-1 rounded-full bg-wh-navy text-wh-white text-[10px] font-semibold">

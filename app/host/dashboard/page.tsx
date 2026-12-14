@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -63,6 +65,7 @@ export default function HostDashboardPage() {
     appMode,
     hydrated,
     connectedError,
+    locale,
     t,
     user,
     hosts,
@@ -851,7 +854,7 @@ export default function HostDashboardPage() {
                 </div>
                 <p className="text-xs text-wh-muted">Occupancy uses all calendar nights for the current non-archived portfolio, including manually blocked nights. Historical inventory changes are not reconstructed.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {report.currencies.map(row=><div key={row.currency} className="rounded-2xl border border-wh-border p-4 space-y-1"><p className="text-xs font-semibold">{row.currency} · {row.arrivals} arrivals</p><p className="text-xl font-bold text-wh-navy">{nativeMoney(row.quoteMinor,row.currency)}</p><p className="text-xs text-wh-muted">Check-in quote value excluding tax/service fee · avg booked rate {nativeMoney(row.averageNightlyMinor,row.currency)}</p></div>)}
+                  {report.currencies.map(row=><div key={row.currency} className="rounded-2xl border border-wh-border p-4 space-y-1"><p className="text-xs font-semibold">{row.currency} · {row.arrivals} arrivals</p><p className="text-xl font-bold text-wh-navy">{nativeMoney(row.quoteMinor,row.currency,locale)}</p><p className="text-xs text-wh-muted">Check-in quote value excluding tax/service fee · avg booked rate {nativeMoney(row.averageNightlyMinor,row.currency,locale)}</p></div>)}
                   {!report.currencies.length && <p className="text-sm text-wh-muted">No accepted, confirmed or completed stays in this month.</p>}
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">
@@ -1296,11 +1299,15 @@ export default function HostDashboardPage() {
                   className="space-y-4"
                 >
                   <div className="flex items-center gap-4">
-                    <img
+                    {hostAvatarDraft || activeHost.avatarUrl ? <Image
                       src={hostAvatarDraft || activeHost.avatarUrl}
                       alt={activeHost.name}
+                      width={64}
+                      height={64}
+                      unoptimized
+                      referrerPolicy="no-referrer"
                       className="w-16 h-16 rounded-full object-cover border border-wh-border bg-wh-cream"
-                    />
+                    /> : <div aria-label={activeHost.name} className="w-16 h-16 rounded-full bg-wh-cream border border-wh-border" />}
                     <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-wh-border text-xs font-semibold text-wh-navy cursor-pointer hover:bg-wh-cream">
                       <Upload className="w-3.5 h-3.5" />
                       <span>{avatarBusy ? 'Processing...' : 'Upload avatar'}</span>
@@ -1676,7 +1683,7 @@ export default function HostDashboardPage() {
                       className="rounded-xl overflow-hidden border border-wh-border bg-wh-white flex flex-col"
                     >
                       <div className="relative aspect-[4/3] bg-wh-cream">
-                        <img src={src} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                        <Image src={src} alt={`Photo ${i + 1}`} fill unoptimized sizes="(max-width: 640px) 50vw, 180px" className="object-cover" />
                         {i === 0 && (
                           <span className="absolute top-1.5 start-1.5 px-2 py-0.5 rounded-full bg-wh-navy text-wh-white text-[10px] font-semibold">
                             {t('coverPhotoBadge')}
