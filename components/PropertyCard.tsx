@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Heart, Star } from 'lucide-react';
 import type { Property } from '@/data/types';
 import { useApp } from '@/i18n/context';
-import { activeOfferDiscount, getEffectiveNightlyMinor } from '@/lib/pricing';
+import { activeOfferDiscount, getEffectiveNightlyMinor, calculateStayQuote } from '@/lib/pricing';
 import { nativeMoney } from '@/lib/host-report';
 import { StayImage } from './StayImage';
 import {stayHref,type TripSelection} from '@/lib/trip-selection';
@@ -18,7 +18,7 @@ interface PropertyCardProps {
 }
 
 export function PropertyCard({ property, priority = false, comparison, trip }: PropertyCardProps) {
-  const { t, locale, currency, formatPrice, isFavorite, toggleFavorite } = useApp();
+  const { t, locale, currency, formatPrice, isFavorite, toggleFavorite, blockedDates, reservations } = useApp();
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
 
@@ -26,6 +26,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
   const images = property.images.length > 0 ? property.images : [''];
   const effectiveMinor = getEffectiveNightlyMinor(property);
   const offerPercent = activeOfferDiscount(property);
+  const quote = trip?.checkIn && trip.checkOut ? calculateStayQuote({property,checkIn:trip.checkIn,checkOut:trip.checkOut,adults:trip.adults,children:trip.children,blockedDates,reservations}) : null;
 
   const goPrev = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -59,7 +60,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
   return (
     <article className="group flex flex-col">
       <div
-        className="relative rounded-t-xl rounded-b-md overflow-hidden bg-wh-cream"
+        className="relative rounded-2xl overflow-hidden bg-wh-cream"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
@@ -85,7 +86,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
           }}
           aria-label={fav ? `Remove ${property.title} from favorites` : `Save ${property.title} to favorites`}
           aria-pressed={fav}
-          className="absolute top-3 end-3 z-10 w-9 h-9 rounded-full bg-wh-white/95 hover:bg-wh-white flex items-center justify-center shadow-sm transition-transform active:scale-95 cursor-pointer"
+          className="absolute top-3 end-3 z-10 w-11 h-11 rounded-full bg-wh-white/95 hover:bg-wh-white flex items-center justify-center shadow-sm transition-transform active:scale-95 cursor-pointer"
         >
           <Heart
             className={`w-4 h-4 transition-colors ${
@@ -102,7 +103,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
               type="button"
               onClick={goPrev}
               aria-label="Previous photo"
-              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity absolute start-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-wh-white/90 hover:bg-wh-white text-wh-navy flex items-center justify-center shadow-sm cursor-pointer"
+              className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity absolute start-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-wh-white/90 hover:bg-wh-white text-wh-navy flex items-center justify-center shadow-sm cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -110,7 +111,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
               type="button"
               onClick={goNext}
               aria-label="Next photo"
-              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity absolute end-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-wh-white/90 hover:bg-wh-white text-wh-navy flex items-center justify-center shadow-sm cursor-pointer"
+              className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity absolute end-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-wh-white/90 hover:bg-wh-white text-wh-navy flex items-center justify-center shadow-sm cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -172,7 +173,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
             </span>
           )}
         </div>
-        {currency!==property.currencyCode && <p className="text-xs text-wh-muted">≈ {formatPrice(effectiveMinor,property.currencyCode)} · {t('indicativeFx')}</p>}
+        {quote?.ok ? <div className="border-t border-wh-border mt-2 pt-2"><p className="text-sm font-bold text-wh-navy tabular-nums">{nativeMoney(quote.quote.totalMinor,property.currencyCode,locale)}</p><p className="text-xs text-wh-muted">{t('stayTotalEstimate',{count:quote.quote.nights})}</p>{currency!==property.currencyCode&&<p className="text-xs text-wh-muted">≈ {formatPrice(quote.quote.totalMinor,property.currencyCode)} · {t('indicativeFx')}</p>}</div> : quote&&!quote.ok ? <p className="text-xs text-wh-muted">{t('stayTotalUnavailable')}</p> : currency!==property.currencyCode && <p className="text-xs text-wh-muted">≈ {formatPrice(effectiveMinor,property.currencyCode)} · {t('indicativeFx')}</p>}
       </Link>
       {comparison && <button type="button" aria-pressed={comparison.selected} aria-label={(comparison.selected?comparison.removeLabel:comparison.label)+': '+property.title} disabled={comparison.disabled} onClick={comparison.onToggle} className="mt-2 self-start rounded-full border border-wh-border px-3 py-1.5 text-xs font-medium text-wh-navy aria-pressed:bg-wh-navy aria-pressed:text-wh-white disabled:opacity-40">{comparison.selected?'✓ ':''}{comparison.label}</button>}
     </article>

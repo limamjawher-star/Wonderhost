@@ -95,6 +95,13 @@ export interface Dictionary {
   destinationExplore: string;
   localBetaTitle: string;
   localBetaBody: string;
+  catalogUnavailable:string;
+  moreDestinations:string;
+  fewerDestinations:string;
+  photoCredits:string;
+  stayTotalEstimate:string;
+  stayTotalUnavailable:string;
+  connectedPilotFooter:string;
   familyTrip: string;
   summerTrip: string;
   returnHomeTrip: string;
@@ -399,6 +406,13 @@ const en: Dictionary = {
   heroSubtitle: 'Find villas, apartments and guesthouses across Tunisia, whether you live here or are coming home.',
   destinationExplore: "Find stays",
   localBetaTitle: "WonderHost is welcoming local hosts",
+  catalogUnavailable: "The catalog is temporarily unavailable.",
+  moreDestinations: "Explore all destinations",
+  fewerDestinations: "Show fewer destinations",
+  photoCredits: "Destination photography credits",
+  stayTotalEstimate: "Estimated total · {count} nights, including fees and estimated taxes",
+  stayTotalUnavailable: "Select available dates on the stay page for a total.",
+  connectedPilotFooter: "Controlled pilot. Booking requests are not payments; online payments and payouts are disabled.",
   localBetaBody: "No published stays are available yet in this test. Explore destinations or help build the Tunisian catalog.",
   familyTrip: "Family holidays",
   summerTrip: "Coastal stays",
@@ -695,6 +709,13 @@ const fr: Dictionary = {
   heroSubtitle: 'Trouvez des villas, appartements et maisons d’hôtes en Tunisie, que vous y viviez ou que vous rentriez au pays.',
   destinationExplore: "Explorer",
   localBetaTitle: "WonderHost accueille les hôtes tunisiens",
+  catalogUnavailable: "Le catalogue est temporairement indisponible.",
+  moreDestinations: "Explorer toutes les destinations",
+  fewerDestinations: "Afficher moins de destinations",
+  photoCredits: "Crédits des photographies",
+  stayTotalEstimate: "Total estimé · {count} nuits, frais et taxes estimées inclus",
+  stayTotalUnavailable: "Sélectionnez des dates disponibles pour obtenir le total.",
+  connectedPilotFooter: "Phase pilote contrôlée. Les demandes de réservation ne sont pas des paiements. Paiements en ligne désactivés.",
   localBetaBody: "Aucun logement publié pour le moment dans ce test. Explorez les destinations ou proposez votre hébergement.",
   familyTrip: "Vacances en famille",
   summerTrip: "Séjours en bord de mer",
@@ -991,6 +1012,13 @@ const ar: Dictionary = {
   heroSubtitle: 'اكتشف الفيلات والشقق ودور الضيافة في تونس، سواء كنت تعيش فيها أو تعود إليها من الخارج.',
   destinationExplore: "استكشف",
   localBetaTitle: "ووندرهوست يرحب بالمضيفين في تونس",
+  catalogUnavailable: "الكتالوج غير متاح مؤقتاً.",
+  moreDestinations: "استكشف جميع الوجهات",
+  fewerDestinations: "عرض وجهات أقل",
+  photoCredits: "حقوق صور الوجهات",
+  stayTotalEstimate: "المجموع التقديري · {count} ليلة، شامل الرسوم والضرائب التقديرية",
+  stayTotalUnavailable: "اختر تواريخ متاحة في صفحة الإقامة لمعرفة المجموع.",
+  connectedPilotFooter: "مرحلة تجريبية محدودة. طلبات الحجز ليست مدفوعات. الدفع الإلكتروني وتحويل الأموال غير مفعّلين.",
   localBetaBody: "لا توجد إقامات منشورة في هذا الاختبار حالياً. استكشف الوجهات أو أضف مكان إقامتك.",
   familyTrip: "عطلات عائلية",
   summerTrip: "إقامات ساحلية",

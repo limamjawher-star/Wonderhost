@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -187,7 +188,7 @@ export function SearchResultsClient() {
               {t('resultsSubtitle')}
             </p>
             <p className="text-xs font-medium text-wh-navy pt-1 tabular-nums">
-              {connected&&remote.loading&&remote.items.length===0?'…':t('resultsAvailableCount', { count: total })}
+              {connected&&remote.error?t('catalogUnavailable'):connected&&remote.loading&&remote.items.length===0?'…':t('resultsAvailableCount', { count: total })}
             </p>
           </div>
 
@@ -311,10 +312,10 @@ export function SearchResultsClient() {
         {(!hydrated || (connected&&remote.loading&&remote.items.length===0)) ? <p role="status" className="py-16 text-center text-sm text-wh-muted">{t('resultsHeadingWorldwide')}…</p> : connected&&remote.error ? <div role="alert" className="py-12 text-center space-y-3"><p>{remote.error}</p><button type="button" onClick={remote.retry} className="rounded-full border px-4 py-2">Retry</button></div> : !connected&&connectedError && !publishedProperties.length ? <p role="alert" className="py-16 text-center text-sm text-wh-muted">{connectedError}</p> : filtered.length === 0 ? (
           <div className="py-16 text-center max-w-md mx-auto space-y-4">
             <h2 className="font-serif-display text-3xl font-semibold text-wh-navy">
-              {t('emptyResultsTitle')}
+              {connected&&!connectedError&&!publishedProperties.length?t('localBetaTitle'):t('emptyResultsTitle')}
             </h2>
             <p className="text-sm text-wh-muted leading-relaxed">
-              {t('emptyResultsBody')}
+              {connected&&!connectedError&&!publishedProperties.length?t('localBetaBody'):t('emptyResultsBody')}
             </p>
             <button
               type="button"
@@ -323,6 +324,7 @@ export function SearchResultsClient() {
             >
               {t('clearFilters')}
             </button>
+            {connected&&!connectedError&&!publishedProperties.length&&<Link href="/host" className="block text-sm font-semibold underline underline-offset-4">{t('becomeHostCta')}</Link>}
           </div>
         ) : showMap ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

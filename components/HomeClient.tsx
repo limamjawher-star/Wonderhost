@@ -101,9 +101,11 @@ function StayRowSection({
 }
 
 export function HomeClient() {
-  const { t, publishedProperties, recentlyViewed, hydrated, appMode } = useApp();
+  const { t, publishedProperties, recentlyViewed, hydrated, appMode, connectedError } = useApp();
   const destinationPhotos = useMemo(()=>new Map(publishedProperties.filter(p=>!p.isDemo && p.images.length>0).map(p=>[p.city,p])),[publishedProperties]);
 
+  const [showAllDestinations,setShowAllDestinations]=React.useState(false);
+  const featuredDestinations=useMemo(()=>[...TUNISIA_DESTINATIONS].sort((a,b)=>Number(Boolean(TUNISIA_EDITORIAL[b.city]))-Number(Boolean(TUNISIA_EDITORIAL[a.city]))),[]);
   const recentlyViewedProps = useMemo(() => {
     if (recentlyViewed.length === 0) return [];
     const byId = new Map(publishedProperties.map((p) => [p.id, p]));
@@ -207,7 +209,8 @@ export function HomeClient() {
         </div>
       </section>
 
-      {hydrated && appMode==='connected' && !publishedProperties.length && <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8"><div className="rounded-2xl border border-wh-border bg-wh-cream p-6 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between"><div><h2 className="font-serif-display text-2xl font-semibold">{t('localBetaTitle')}</h2><p className="text-sm text-wh-muted mt-1">{t('localBetaBody')}</p></div><Link href="/host" className="rounded-full bg-wh-navy text-white px-5 py-3 text-sm font-semibold shrink-0">{t('becomeHostCta')}</Link></div></section>}
+      {hydrated && appMode==='connected' && connectedError && <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8"><div role="alert" className="rounded-xl border border-wh-border p-5 space-y-3"><p className="font-semibold">{t('catalogUnavailable')}</p><Link href="/search" className="text-sm font-semibold underline">{t('searchButton')}</Link></div></section>}
+      {hydrated && appMode==='connected' && !connectedError && !publishedProperties.length && <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8"><div className="rounded-2xl border border-wh-border bg-wh-cream p-6 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between"><div><h2 className="font-serif-display text-2xl font-semibold">{t('localBetaTitle')}</h2><p className="text-sm text-wh-muted mt-1">{t('localBetaBody')}</p></div><Link href="/host" className="rounded-full bg-wh-navy text-white px-5 py-3 text-sm font-semibold shrink-0">{t('becomeHostCta')}</Link></div></section>}
       {/* Category tiles */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-12 pb-6">
         <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold text-wh-navy mb-5">
@@ -282,14 +285,14 @@ export function HomeClient() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          {TUNISIA_DESTINATIONS.map((dest) => (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+          {(showAllDestinations?featuredDestinations:featuredDestinations.slice(0,8)).map((dest) => (
             <Link
               key={dest.city}
               href={`/search?destination=${encodeURIComponent(dest.city)}`}
               className="group block"
             >
-              <div className="rounded-xl overflow-hidden bg-wh-cream border border-wh-border aspect-[4/3]">
+              <div className="rounded-2xl overflow-hidden bg-wh-cream border border-wh-border aspect-[4/3]">
                 {TUNISIA_EDITORIAL[dest.city] ? <StayImage src={TUNISIA_EDITORIAL[dest.city].src} alt={TUNISIA_EDITORIAL[dest.city].alt} category="beachfront" aspectClass="aspect-[4/3]"/> : destinationPhotos.get(dest.city) ? <StayImage src={destinationPhotos.get(dest.city)!.images[0]} alt={destinationPhotos.get(dest.city)!.title} category={destinationPhotos.get(dest.city)!.category} aspectClass="aspect-[4/3]"/> :
                   <div className="h-full flex flex-col items-center justify-center gap-2 text-wh-navy group-hover:bg-wh-navy group-hover:text-white transition-colors"><Compass className="w-8 h-8" strokeWidth={1.5} aria-hidden="true"/><span className="text-xs">{t('destinationExplore')}</span></div>}
               </div>
@@ -303,7 +306,8 @@ export function HomeClient() {
             </Link>
           ))}
         </div>
-        <p className="mt-4 text-xs text-wh-muted">Editorial photography: {Object.entries(TUNISIA_EDITORIAL).map(([city,photo],i)=><React.Fragment key={city}>{i>0?' · ':''}<a href={photo.source} className="underline" target="_blank" rel="noreferrer">{city} — {photo.credit}</a> (<a href={photo.licenseUrl} target="_blank" rel="noreferrer" className="underline">{photo.license}</a>)</React.Fragment>)}. Destination photos are not accommodation photos.</p>
+        <button type="button" aria-expanded={showAllDestinations} onClick={()=>setShowAllDestinations(v=>!v)} className="mt-6 rounded-full border border-wh-border px-5 py-2.5 text-sm font-semibold hover:bg-wh-cream">{t(showAllDestinations?'fewerDestinations':'moreDestinations')}</button>
+        <details className="mt-4 text-xs text-wh-muted"><summary className="cursor-pointer">{t('photoCredits')}</summary><p className="mt-2">Editorial photography: {Object.entries(TUNISIA_EDITORIAL).map(([city,photo],i)=><React.Fragment key={city}>{i>0?' · ':''}<a href={photo.source} className="underline" target="_blank" rel="noreferrer">{city} — {photo.credit}</a> (<a href={photo.licenseUrl} target="_blank" rel="noreferrer" className="underline">{photo.license}</a>)</React.Fragment>)}. Destination photos are not accommodation photos.</p></details>
       </section>
 
       {/* Weekend escapes */}

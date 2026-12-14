@@ -12,7 +12,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - name: Validate production build settings without exposing values
@@ -60,3 +60,12 @@ jobs:
           echo "Production revision was not certified. Check Netlify deployment and migration status."
           if test -f /tmp/wh-release.json; then jq -c '{releaseCommit,tndMinorDigits,paymentsActive,discoveryVersion,calendarSubscriptionVersion}' /tmp/wh-release.json || true; fi
           exit 1
+
+      - name: Install hosted browser verification
+        if: github.event_name != 'pull_request'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wonderhost-browser" --no-package-lock --no-save playwright@1.56.1
+          "$RUNNER_TEMP/wonderhost-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Read-only desktop and mobile hosted browser smoke
+        if: github.event_name != 'pull_request'
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/wonderhost-browser/node_modules/playwright" node scripts/verify-hosted-browser.mjs
