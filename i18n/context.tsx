@@ -38,7 +38,7 @@ import type {
   UserAccount,
   UserRole,
 } from '@/data/types';
-import { formatMoney } from '@/lib/currency';
+import { useLocalePresentation } from './use-locale-presentation';
 import { getTodayIsoInTimezone, parseIsoDateUtc } from '@/lib/dates';
 import { canSeeNotification, getLocalCollection, isActiveAdmin, localScope, matchesGuest, mayTransitionLocalReservation, ownsHost, sameGuest, type LocalCollections } from '@/lib/local-access';
 import { calculateStayQuote, validateSeasonalRates } from '@/lib/pricing';
@@ -574,7 +574,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         supabase.rpc('read_marketplace_settings',{}),
       ]);
       if (!active || generation !== expectedGeneration) return;
-      setConnectedProperties(propsRes.ok ? propsRes.data : []);
       const settings=settingsRes.data as {allow_instant_booking?:boolean;maintenance_banner?:string;enabled_currencies?:CurrencyCode[]} | null;
       const enabled=Array.isArray(settings?.enabled_currencies)?settings.enabled_currencies.filter(c=>c in CURRENCIES):DEFAULT_PLATFORM_SETTINGS.enabledCurrencies;
       setPlatformSettings({...DEFAULT_PLATFORM_SETTINGS,requireListingApproval:true,allowInstantBooking:settings?.allow_instant_booking!==false,maintenanceBanner:typeof settings?.maintenance_banner==='string'?settings.maintenance_banner:'',enabledCurrencies:enabled.includes('USD')?enabled:['USD',...enabled]});
@@ -587,6 +586,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setHosts(hostCatalog.error?[]:visibleHosts);
       const [calendar,reviewRows]=await Promise.all([repo.readCalendar(propsRes.ok?propsRes.data:[]),repo.listReviews()]);
       if (!active || generation!==expectedGeneration)return;
+      // Never show a bookable catalog when availability retrieval is incomplete.
+      setConnectedProperties(propsRes.ok && calendar.ok ? propsRes.data : []);
       setBlockedDates(calendar.ok?calendar.data:[]);
       setReviews(reviewRows.ok?reviewRows.data:[]);
       if (!propsRes.ok || hostCatalog.error || !calendar.ok || !reviewRows.ok) {
@@ -674,13 +675,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return ()=>{window.removeEventListener('focus',onFocus);clearTimeout(initialTimer);active=false;generation++;clearTimeout(timer);subscription.unsubscribe();connectedSession.current=null;refreshConnected.current=async()=>{};};
   }, [appMode, env.configError]);
 
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale;
-      document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
-    }
-  }, [locale]);
-
   useEffect(() => { document.documentElement.dataset.whReady = hydrated ? 'true' : 'false'; }, [hydrated]);
 
   const setLocale = useCallback(
@@ -715,17 +709,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [appMode, locale, user]
   );
 
-  const t = useCallback(
-    (key: keyof Dictionary, vars?: Record<string, string | number>) =>
-      translate(locale, key, vars),
-    [locale]
-  );
-
-  const formatPrice = useCallback(
-    (amountMinor: number, sourceCurrency: CurrencyCode = 'USD') =>
-      formatMoney(amountMinor, currency, locale, sourceCurrency),
-    [currency, locale]
-  );
+  const { t, formatPrice } = useLocalePresentation(locale, currency);
 
   const pushNotification = useCallback(
     (item: Omit<NotificationItem, 'id' | 'read' | 'createdAt'>) => {

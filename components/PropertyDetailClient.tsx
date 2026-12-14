@@ -1374,25 +1374,17 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
               <ArrowLeft className="w-5 h-5" />
             </button>
 
-            {canUseNextImage(property.images[lightboxIdx]) ? (
-              <div className="relative w-[90vw] h-[76vh]">
-                <Image
-                  src={property.images[lightboxIdx]}
-                  alt={`${property.title} photo ${lightboxIdx + 1}`}
-                  fill
-                  sizes="90vw"
-                  referrerPolicy="no-referrer"
-                  className="object-contain rounded-lg"
-                />
-              </div>
-            ) : (
-              <img
+            <div className="relative w-[90vw] h-[76vh]">
+              <Image
                 src={property.images[lightboxIdx]}
                 alt={`${property.title} photo ${lightboxIdx + 1}`}
+                fill
+                unoptimized={!canUseNextImage(property.images[lightboxIdx])}
+                sizes="90vw"
                 referrerPolicy="no-referrer"
-                className="max-h-[76vh] max-w-[90vw] object-contain rounded-lg"
+                className="object-contain rounded-lg"
               />
-            )}
+            </div>
 
             <button
               type="button"
