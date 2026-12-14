@@ -27,7 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { buildHostReport,downloadCsv,nativeMoney,reservationCsv,safeCsv } from '@/lib/host-report';
-import { AMENITIES, PROPERTY_CATEGORIES } from '@/config/platform';
+import { AMENITIES, PROPERTY_CATEGORIES, CURRENCIES } from '@/config/platform';
 import type {
   AmenityKey,
   Property,
@@ -40,7 +40,7 @@ import { useApp } from '@/i18n/context';
 import { eachNight, getTodayIsoInTimezone } from '@/lib/dates';
 import { mayTransitionLocalReservation } from '@/lib/local-access';
 import { listingSubmissionError } from '@/lib/schemas';
-import { convertMinorUnits } from '@/lib/currency';
+import { majorToMinor, minorToMajor } from '@/lib/currency';
 import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
 import { movePhoto, removePhotoAt, setCoverPhoto } from '@/lib/photos';
 import { getNightlyRateForDate, validateSeasonalRates } from '@/lib/pricing';
@@ -97,13 +97,13 @@ export default function HostDashboardPage() {
 
   // Pricing & seasonal rate inline state
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
-  const [priceDraftUsd, setPriceDraftUsd] = useState<number>(150);
-  const [cleaningDraftUsd, setCleaningDraftUsd] = useState<number>(40);
+  const [priceDraftMajor, setPriceDraftMajor] = useState<number>(150);
+  const [cleaningDraftMajor, setCleaningDraftMajor] = useState<number>(40);
   const [offerDraftPct, setOfferDraftPct] = useState<number>(0);
   const [seasonLabel, setSeasonLabel] = useState('');
   const [seasonStart, setSeasonStart] = useState('');
   const [seasonEnd, setSeasonEnd] = useState('');
-  const [seasonUsd, setSeasonUsd] = useState(190);
+  const [seasonMajor, setSeasonMajor] = useState(190);
 
   // Property Editor Modal state
   const [editingPropId, setEditingPropId] = useState<string | null>(null);
@@ -893,22 +893,24 @@ export default function HostDashboardPage() {
                         {isEditing ? (
                           <div className="flex flex-wrap items-center gap-2">
                             <label className="text-xs">
-                              USD/night
+                              {p.currencyCode}/night
                               <input
                                 type="number"
-                                min={15}
-                                value={priceDraftUsd}
-                                onChange={(e) => setPriceDraftUsd(Number(e.target.value))}
+                                min={15*CURRENCIES[p.currencyCode].demoRateFromUsd}
+                                step={1/10**CURRENCIES[p.currencyCode].minorDigits}
+                                value={priceDraftMajor}
+                                onChange={(e) => setPriceDraftMajor(Number(e.target.value))}
                                 className="ms-1.5 w-20 px-2.5 py-1.5 rounded-lg border border-wh-border text-xs tabular-nums"
                               />
                             </label>
                             <label className="text-xs">
-                              Cleaning USD
+                              Cleaning {p.currencyCode}
                               <input
                                 type="number"
                                 min={0}
-                                value={cleaningDraftUsd}
-                                onChange={(e) => setCleaningDraftUsd(Number(e.target.value))}
+                                step={1/10**CURRENCIES[p.currencyCode].minorDigits}
+                                value={cleaningDraftMajor}
+                                onChange={(e) => setCleaningDraftMajor(Number(e.target.value))}
                                 className="ms-1.5 w-20 px-2.5 py-1.5 rounded-lg border border-wh-border text-xs tabular-nums"
                               />
                             </label>
@@ -926,15 +928,15 @@ export default function HostDashboardPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                if (!Number.isFinite(priceDraftUsd) || priceDraftUsd < 15 || priceDraftUsd > 10000 || !Number.isFinite(cleaningDraftUsd) || cleaningDraftUsd < 0 || cleaningDraftUsd > 2000 || !Number.isFinite(offerDraftPct) || offerDraftPct < 0 || offerDraftPct > 60) {
+                                if (!Number.isFinite(priceDraftMajor) || priceDraftMajor < 15*CURRENCIES[p.currencyCode].demoRateFromUsd || priceDraftMajor > 10000*CURRENCIES[p.currencyCode].demoRateFromUsd || !Number.isFinite(cleaningDraftMajor) || cleaningDraftMajor < 0 || cleaningDraftMajor > 2000*CURRENCIES[p.currencyCode].demoRateFromUsd || !Number.isFinite(offerDraftPct) || offerDraftPct < 0 || offerDraftPct > 60) {
                                   pushToast('Enter valid prices and an offer between 0 and 60%.', 'error');
                                   return;
                                 }
                                 updatePropertyOverride(
                                   p.id,
                                   {
-                                    baseNightlyMinor: convertMinorUnits(Math.round(priceDraftUsd * 100), 'USD', p.currencyCode),
-                                    cleaningFeeMinor: convertMinorUnits(Math.round(cleaningDraftUsd * 100), 'USD', p.currencyCode),
+                                    baseNightlyMinor: majorToMinor(priceDraftMajor,p.currencyCode),
+                                    cleaningFeeMinor: majorToMinor(cleaningDraftMajor,p.currencyCode),
                                     specialOffer:
                                       offerDraftPct > 0
                                         ? {
@@ -947,7 +949,7 @@ export default function HostDashboardPage() {
                                   {
                                     actor: activeHost.name,
                                     action: 'Pricing updated',
-                                    details: `$${priceDraftUsd}/night, cleaning $${cleaningDraftUsd}, offer ${offerDraftPct}%`,
+                                    details: `${priceDraftMajor} ${p.currencyCode}/night, cleaning ${cleaningDraftMajor} ${p.currencyCode}, offer ${offerDraftPct}%`,
                                   }
                                 );
                                 setEditingPriceId(null);
@@ -970,8 +972,8 @@ export default function HostDashboardPage() {
                             type="button"
                             onClick={() => {
                               setEditingPriceId(p.id);
-                              setPriceDraftUsd(convertMinorUnits(p.baseNightlyMinor, p.currencyCode, 'USD') / 100);
-                              setCleaningDraftUsd(convertMinorUnits(p.cleaningFeeMinor, p.currencyCode, 'USD') / 100);
+                              setPriceDraftMajor(minorToMajor(p.baseNightlyMinor,p.currencyCode));
+                              setCleaningDraftMajor(minorToMajor(p.cleaningFeeMinor,p.currencyCode));
                               setOfferDraftPct(p.specialOffer?.discountPercent ?? 0);
                             }}
                             className="px-4 py-2 rounded-full border border-wh-border text-xs font-semibold text-wh-navy hover:bg-wh-cream cursor-pointer self-start"
@@ -1045,9 +1047,10 @@ export default function HostDashboardPage() {
                             <div className="flex gap-1.5">
                               <input
                                 type="number"
-                                min={15}
-                                value={seasonUsd}
-                                onChange={(e) => setSeasonUsd(Number(e.target.value))}
+                                min={15*CURRENCIES[p.currencyCode].demoRateFromUsd}
+                                step={1/10**CURRENCIES[p.currencyCode].minorDigits}
+                                value={seasonMajor}
+                                onChange={(e) => setSeasonMajor(Number(e.target.value))}
                                 className="w-full px-2.5 py-1.5 rounded-lg border border-wh-border text-xs tabular-nums"
                               />
                               <button
@@ -1067,7 +1070,7 @@ export default function HostDashboardPage() {
                                     label: seasonLabel.trim(),
                                     startDate: seasonStart,
                                     endDate: seasonEnd,
-                                    nightlyMinor: convertMinorUnits(Math.round(seasonUsd * 100), 'USD', p.currencyCode),
+                                    nightlyMinor: majorToMinor(seasonMajor,p.currencyCode),
                                   };
                                   if (!validateSeasonalRates([...(p.seasonalRates ?? []), nextRule])) { pushToast('Seasonal dates must be valid and not overlap existing rates.', 'error'); return; }
                                   updatePropertyOverride(
@@ -1078,7 +1081,7 @@ export default function HostDashboardPage() {
                                     {
                                       actor: activeHost.name,
                                       action: 'Seasonal rate added',
-                                      details: `${nextRule.label} ($${seasonUsd}/night)`,
+                                      details: `${nextRule.label} (${seasonMajor} ${p.currencyCode}/night)`,
                                     }
                                   );
                                   setSeasonLabel('');

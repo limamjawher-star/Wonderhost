@@ -1,3 +1,4 @@
+import { CURRENCIES } from '@/config/platform';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AmenityKey,
@@ -59,6 +60,8 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
   constructor(private readonly client: SupabaseClient<Database>) {}
 
   async listPublishedProperties(includeOwned = false): Promise<RepositoryResult<Property[]>> {
+    const precision=await this.client.from('currencies').select('minor_digits').eq('code','TND').single();
+    if(precision.error || precision.data?.minor_digits!==CURRENCIES.TND.minorDigits)return {ok:false,code:'CURRENCY_SCHEMA_MISMATCH',error:'The TND currency upgrade is not active. Catalog temporarily unavailable.'};
     const properties: Property[] = [];
     for (let offset = 0; ; offset += CATALOG_PAGE_SIZE) {
       const page = await this.listPropertyPage(includeOwned, offset);
@@ -267,6 +270,8 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
   }
 
   async saveListing(property:Property,owner:string,initialBlocks:string[],existing?:Property):Promise<RepositoryResult<string>>{
+    const precision=await this.client.from('currencies').select('minor_digits').eq('code',property.currencyCode).single();
+    if(precision.error || precision.data?.minor_digits!==CURRENCIES[property.currencyCode].minorDigits)return {ok:false,code:'CURRENCY_SCHEMA_MISMATCH',error:'Currency precision is not ready.'};
     const uploaded:string[]=[];
     const photoPaths:string[]=[];
     try{
@@ -282,7 +287,7 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
         if(result.error)throw result.error;
         uploaded.push(path);photoPaths.push(path);
       }
-      const payload=JSON.parse(JSON.stringify({...property,images:undefined,photoPaths,initialBlocks})) as Json;
+      const payload=JSON.parse(JSON.stringify({...property,currencyMinorDigits:CURRENCIES[property.currencyCode].minorDigits,images:undefined,photoPaths,initialBlocks})) as Json;
       const {data,error}=await this.client.rpc('save_listing',{p_payload:payload,p_submit:property.status!=='draft'});
       if(error || !data)throw error ?? Error('Listing transaction failed.');
       return {ok:true,data};
