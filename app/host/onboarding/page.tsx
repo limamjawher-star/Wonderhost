@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { AMENITIES, PROPERTY_CATEGORIES } from '@/config/platform';
-import { TUNISIA_DESTINATIONS, isTunisiaStay } from '@/config/tunisia-market';
+import { TUNISIA_DESTINATIONS, TUNISIA_GOVERNORATES, isTunisiaStay } from '@/config/tunisia-market';
 import type { AmenityKey, Property, PropertyCategory, SeasonalRate } from '@/data/types';
 import { useApp } from '@/i18n/context';
 import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
@@ -78,7 +78,7 @@ const INITIAL_DRAFT: OnboardingDraft = {
   nightlyUsd: 145,
   cleaningFeeUsd: 45,
   seasonalRates: [],
-  instantBook: true,
+  instantBook: false,
   blockedInitialDates: [],
   cancellationPolicy: 'moderate',
   houseRules: ['Check-in after 15:00 · Check-out by 11:00', 'Quiet hours after 22:00'],
@@ -395,8 +395,10 @@ export default function HostOnboardingPage() {
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-wh-navy">Region / Governorate</span>
+              <datalist id="tn-governorates">{TUNISIA_GOVERNORATES.map(region=><option key={region} value={region}/>)}</datalist>
               <input
                 type="text"
+                list="tn-governorates"
                 value={draft.region}
                 onChange={(e) => updateDraft({ region: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm"

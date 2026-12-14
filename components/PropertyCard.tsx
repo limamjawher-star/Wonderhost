@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Heart, Star } from 'lucide-react';
 import type { Property } from '@/data/types';
 import { useApp } from '@/i18n/context';
 import { activeOfferDiscount, getEffectiveNightlyMinor } from '@/lib/pricing';
+import { nativeMoney } from '@/lib/host-report';
 import { StayImage } from './StayImage';
 import {stayHref,type TripSelection} from '@/lib/trip-selection';
 
@@ -17,7 +18,7 @@ interface PropertyCardProps {
 }
 
 export function PropertyCard({ property, priority = false, comparison, trip }: PropertyCardProps) {
-  const { t, formatPrice, isFavorite, toggleFavorite } = useApp();
+  const { t, locale, currency, formatPrice, isFavorite, toggleFavorite } = useApp();
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
 
@@ -73,6 +74,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
           />
         </Link>
 
+        {property.isDemo && <span className="absolute top-3 start-3 rounded-full bg-wh-white/95 px-2.5 py-1 text-[10px] font-semibold text-wh-navy">{t('demoListingBadge')}</span>}
         {/* Favorite button top-right; stops propagation so clicking never opens property */}
         <button
           type="button"
@@ -160,7 +162,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
           <p className="text-sm text-wh-navy tabular-nums">
             <span className="text-wh-muted">{t('fromPrice')} </span>
             <span className="font-bold text-[15px]">
-              {formatPrice(effectiveMinor, property.currencyCode)}
+              {nativeMoney(effectiveMinor, property.currencyCode, locale)}
             </span>
             <span className="text-wh-muted"> {t('perNight')}</span>
           </p>
@@ -170,6 +172,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
             </span>
           )}
         </div>
+        {currency!==property.currencyCode && <p className="text-xs text-wh-muted">≈ {formatPrice(effectiveMinor,property.currencyCode)} · {t('indicativeFx')}</p>}
       </Link>
       {comparison && <button type="button" aria-pressed={comparison.selected} aria-label={(comparison.selected?comparison.removeLabel:comparison.label)+': '+property.title} disabled={comparison.disabled} onClick={comparison.onToggle} className="mt-2 self-start rounded-full border border-wh-border px-3 py-1.5 text-xs font-medium text-wh-navy aria-pressed:bg-wh-navy aria-pressed:text-wh-white disabled:opacity-40">{comparison.selected?'✓ ':''}{comparison.label}</button>}
     </article>

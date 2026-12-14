@@ -1,3 +1,4 @@
+import { TUNISIA_DESTINATIONS, normalizeMarketText, normalizeMarketTerm } from '@/config/tunisia-market';
 import type {
   AmenityKey,
   BlockedDate,
@@ -128,7 +129,7 @@ export function filterStateToSearchParams(state: FilterState): string {
 }
 
 function normalizeDestination(value: string): string {
-  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  return normalizeMarketTerm(value);
 }
 
 export function filterProperties(
@@ -149,7 +150,7 @@ export function filterProperties(
     if (p.status !== 'published') return false;
 
     if (destinationTerms.length) {
-      const hay = normalizeDestination(`${p.city} ${p.region} ${p.country} ${p.title}`);
+      const hay = [p.city,p.region,p.country,p.title].map(normalizeMarketText).join(' ');
       if (!destinationTerms.every((term) => hay.includes(term))) return false;
     }
 
@@ -227,12 +228,17 @@ export function getDestinationSuggestions(
     }
   }
 
+  // A destination is a geographic suggestion, not a claim of available inventory.
+  for (const dest of TUNISIA_DESTINATIONS) {
+    const key=dest.city+'|Tunisia';
+    if(!map.has(key))map.set(key,{label:dest.city+', Tunisia',city:dest.city,region:dest.region,country:'Tunisia',count:0});
+  }
   const terms = query.split(',').map(normalizeDestination).filter(Boolean);
   const items = Array.from(map.values());
   if (!terms.length) return items.slice(0, 8);
   return items
     .filter((item) => {
-      const hay = normalizeDestination(item.label + ' ' + item.region);
+      const hay = normalizeMarketText(item.label + ' ' + item.region);
       return terms.every(term => hay.includes(term));
     })
     .slice(0, 8);
