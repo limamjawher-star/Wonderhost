@@ -12,3 +12,14 @@
   NEXT_PUBLIC_SITE_URL = "https://wonderhost.netlify.app"
   NEXT_PUBLIC_SUPABASE_URL = "https://czeogsdqtofndmaclobt.supabase.co"
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cym0A7i0U2g9ERR0W1wuzA_QL4auC_s"
+
+# Deploy previews and non-production branches must not inherit hosted beta data.
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_APP_MODE = "demo"
+  NEXT_PUBLIC_SUPABASE_URL = ""
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = ""
+
+[context.branch-deploy.environment]
+  NEXT_PUBLIC_APP_MODE = "demo"
+  NEXT_PUBLIC_SUPABASE_URL = ""
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = ""

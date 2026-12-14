@@ -16,6 +16,7 @@ import type { PropertyCategory } from '@/data/types';
 
 export function canUseNextImage(src: string): boolean {
   if (!src) return false;
+  if (src.startsWith('/api/media/property?')) return false; // Never cache private media in the image optimizer.
   if (src.startsWith('/')) return true;
   try {
     const parsed = new URL(src);
@@ -96,14 +97,16 @@ export function StayImage({
           className="object-cover object-center transition-transform duration-300"
         />
       ) : (
-        <img
+        <Image
           src={src}
           alt={alt}
+          fill
+          unoptimized
           loading={priority ? 'eager' : 'lazy'}
-          decoding="async"
+          sizes={sizes}
           referrerPolicy="no-referrer"
           onError={() => setFailedSrc(src)}
-          className="w-full h-full object-cover object-center transition-transform duration-300"
+          className="object-cover object-center transition-transform duration-300"
         />
       )}
     </div>

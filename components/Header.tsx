@@ -17,6 +17,7 @@ import {
 import { CURRENCY_LIST } from '@/config/platform';
 import type { CurrencyCode, Locale } from '@/data/types';
 import { useApp } from '@/i18n/context';
+import { canSeeNotification } from '@/lib/local-access';
 import { WonderHostLogo } from './Logo';
 
 const LOCALES: { code: Locale; label: string }[] = [
@@ -54,22 +55,12 @@ export function Header() {
     return list.length > 0 ? list : CURRENCY_LIST;
   }, [platformSettings.enabledCurrencies]);
 
-  const userNotifications = useMemo(() => {
-    return notifications.filter((n) => {
-      if (n.roleTarget === 'all') return true;
-      if (!user) return false;
-      if (user.role === 'admin' || user.roles?.includes('admin')) {
-        if (n.roleTarget === 'admin') return true;
-      }
-      if (user.hostId && n.roleTarget === 'host' && (!n.hostId || n.hostId === user.hostId)) {
-        return true;
-      }
-      if (n.roleTarget === 'traveler' && (!n.userId || n.userId === user.id)) {
-        return true;
-      }
-      return false;
-    });
-  }, [notifications, user]);
+  // Connected notifications are already account-scoped by RLS. The same
+  // visibility helper used by account controls prevents inconsistent badges.
+  const userNotifications = useMemo(
+    () => notifications.filter(n => canSeeNotification(n, user)),
+    [notifications, user]
+  );
 
   const unreadCount = useMemo(
     () => userNotifications.filter((n) => !n.read).length,

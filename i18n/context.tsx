@@ -1796,7 +1796,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
-    [addAuditEntry, appMode, reviews, user]
+    [addAuditEntry, appMode, pushToast, reviews, user]
   );
 
   const sendMessage = useCallback(

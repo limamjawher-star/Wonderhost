@@ -263,3 +263,21 @@ test('host reports isolate ownership, clip month nights, keep native currencies 
 });
 
 test('trip selection carries valid dates and guests while rejecting malformed URL values',()=>{const trip=parseTripSelection({checkIn:'2027-02-01',checkOut:'2027-02-05',adults:'2',children:'1',infants:'0'});assert.equal(trip.checkIn,'2027-02-01');assert.equal(trip.children,1);assert.equal(stayHref('garden-villa',trip),'/stays/garden-villa?checkIn=2027-02-01&checkOut=2027-02-05&adults=2&children=1&infants=0');const bad=parseTripSelection({checkIn:'2027-02-30',checkOut:'2027-03-05',adults:'-2',children:['1','2'],infants:'999'});assert.equal(bad.checkIn,'');assert.equal(bad.adults,2);assert.equal(bad.children,0);assert.equal(bad.infants,0);});
+
+
+import { readOrderedPages } from './repositories/supabase-repository';
+import { nativeMoney } from './host-report';
+
+test('ordered REST pagination reads beyond the default cap and rejects partial failures', async () => {
+  const data=Array.from({length:1201},(_,i)=>i);
+  const result=await readOrderedPages(async (from,to)=>({data:data.slice(from,to+1),error:null}),200);
+  assert.deepEqual(result.data,data);
+  const failure=await readOrderedPages(async (from,to)=>from===200?{data:null,error:{code:'FAIL',message:'test'}}:{data:data.slice(from,to+1),error:null},200);
+  assert.equal(failure.data,null);
+  assert.equal(failure.error?.code,'FAIL');
+});
+
+test('native currency report formatting respects French and Arabic locale',()=>{
+  assert.equal(nativeMoney(12345,'EUR','fr'),new Intl.NumberFormat('fr-TN',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(123.45));
+  assert.equal(nativeMoney(12345,'EUR','ar'),new Intl.NumberFormat('ar-TN',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(123.45));
+});

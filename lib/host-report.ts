@@ -1,4 +1,4 @@
-import type { CurrencyCode, Property, Reservation } from '@/data/types';
+import type { CurrencyCode, Locale, Property, Reservation } from '@/data/types';
 import { CURRENCIES } from '@/config/platform';
 import { diffNights } from './dates';
 
@@ -38,8 +38,9 @@ export function nativeAmount(minor:number,currency:CurrencyCode){
   const digits=CURRENCIES[currency].minorDigits;
   return (minor/10**digits).toFixed(digits);
 }
-export function nativeMoney(minor:number,currency:CurrencyCode){
-  return new Intl.NumberFormat('en',{style:'currency',currency,minimumFractionDigits:CURRENCIES[currency].minorDigits,maximumFractionDigits:CURRENCIES[currency].minorDigits}).format(Number(nativeAmount(minor,currency)));
+export function nativeMoney(minor:number,currency:CurrencyCode,locale:Locale='en'){
+  const formatLocale=locale==='fr'?'fr-TN':locale==='ar'?'ar-TN':'en';
+  return new Intl.NumberFormat(formatLocale,{style:'currency',currency,minimumFractionDigits:CURRENCIES[currency].minorDigits,maximumFractionDigits:CURRENCIES[currency].minorDigits}).format(Number(nativeAmount(minor,currency)));
 }
 // Quote every field and neutralize spreadsheet formula injection from user-controlled text.
 export function safeCsv(rows:(string|number)[][]):string {

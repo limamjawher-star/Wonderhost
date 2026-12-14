@@ -63,6 +63,7 @@ export default function HostDashboardPage() {
     appMode,
     hydrated,
     connectedError,
+    locale,
     t,
     user,
     hosts,
@@ -851,7 +852,7 @@ export default function HostDashboardPage() {
                 </div>
                 <p className="text-xs text-wh-muted">Occupancy uses all calendar nights for the current non-archived portfolio, including manually blocked nights. Historical inventory changes are not reconstructed.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {report.currencies.map(row=><div key={row.currency} className="rounded-2xl border border-wh-border p-4 space-y-1"><p className="text-xs font-semibold">{row.currency} · {row.arrivals} arrivals</p><p className="text-xl font-bold text-wh-navy">{nativeMoney(row.quoteMinor,row.currency)}</p><p className="text-xs text-wh-muted">Check-in quote value excluding tax/service fee · avg booked rate {nativeMoney(row.averageNightlyMinor,row.currency)}</p></div>)}
+                  {report.currencies.map(row=><div key={row.currency} className="rounded-2xl border border-wh-border p-4 space-y-1"><p className="text-xs font-semibold">{row.currency} · {row.arrivals} arrivals</p><p className="text-xl font-bold text-wh-navy">{nativeMoney(row.quoteMinor,row.currency,locale)}</p><p className="text-xs text-wh-muted">Check-in quote value excluding tax/service fee · avg booked rate {nativeMoney(row.averageNightlyMinor,row.currency,locale)}</p></div>)}
                   {!report.currencies.length && <p className="text-sm text-wh-muted">No accepted, confirmed or completed stays in this month.</p>}
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">

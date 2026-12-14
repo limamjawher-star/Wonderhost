@@ -1,0 +1,8 @@
+# Marketplace reliability upgrade
+
+- Bounded ordered catalog and related-row queries (40 properties, 200 related rows per request); no silent 200-listing/1000-calendar-row truncation. The existing context still hydrates the whole catalog; true user-query-driven search, cursor pagination, and per-detail review loading remain follow-up architecture work. Existing public calendar RPC is filtered in PostgREST but internally calculates a global 365-day window. The booking RPC remains the authority; no schema privileges changed.
+- Stable same-origin property image URLs redirect to fresh 60-second signed URLs using request-scoped RLS. No public buckets or service key. Image optimizer excluded for private media. Verify anonymous published images, owner drafts, denied cross-account images and stale page reload.
+- Shared notification visibility, comparison strings, localized native-currency displays, hook dependency and keyboard comparison focus improvements. Existing raw editor thumbnails remain for follow-up.
+- Deploy preview and branch deploy contexts explicitly use demo mode with empty Supabase configuration. Production continues to be the current public beta until a separate site/project is provisioned and certified; no production credentials or environment changed.
+- Hosted migration inventory verified, history not rewritten. Account/host moderation and allowlisted settings already use connected RPCs. No email, calendar integration, billing or payout activation; provider configuration, secure worker design and commercial/legal readiness are outstanding.
+- No new dependencies or paid services. CI and live hosted checks required before declaring release ready.

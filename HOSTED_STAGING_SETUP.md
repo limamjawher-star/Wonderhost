@@ -48,3 +48,24 @@ Applied connected listing/private media, booking/host edits, publication/review 
 
 ## Operations, administration and host upgrade
 Three additional hosted migrations: wonderhost_notifications_review_reports_support, wonderhost_advanced_admin_controls, wonderhost_atomic_host_calendar_ranges. Exact SQL in supabase/hosted and replayed by disposable CI. Hosted rollback tests in connected_support_verification.sql and connected_host_admin_verification.sql passed. Do not replay on hosted project. Existing admin roles require out-of-band provisioning; no public promotion path. Account suspension blocks marketplace writes via database triggers, not Auth login; support and notification read remain available. No automatic republishing on host restoration. Payments and mandatory moderation unchanged.
+
+
+## Hosted migration inventory (read-only verification, 2026-12-14)
+
+The connected project reported these actual applied versions:
+
+| Version | Name |
+|---|---|
+| 20261213192009 | wonderhost_initial_schema_staging_hold |
+| 20261213192336 | wonderhost_security_hardening_staging_slice |
+| 20261213192509 | wonderhost_connected_account_and_communication |
+| 20261213192650 | wonderhost_private_helpers_and_policy_optimization |
+| 20261213193441 | wonderhost_connected_listing_and_private_media |
+| 20261213193540 | wonderhost_connected_booking_and_host_edits |
+| 20261213193944 | wonderhost_publication_media_review_privacy |
+| 20261213194106 | wonderhost_release_verified_staging_rpc_grants |
+| 20261213203421 | wonderhost_notifications_review_reports_support |
+| 20261213204037 | wonderhost_advanced_admin_controls |
+| 20261213204208 | wonderhost_atomic_host_calendar_ranges |
+
+Do not run db push: names and timestamps are verified, not statement-level schema parity. Preserve existing applied versions. Reconstruct an exact canonical migration baseline in a disposable database; compare schema, function definitions, grants, RLS and storage policies against hosted read-only introspection before changing migration history. The current bootstrap/patch CI replay remains the safe verification path.
