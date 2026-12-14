@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { getAppMode } from '@/lib/env';
 
 const LEGAL_COPY: Record<string, { title: string; summary: string; sections: string[] }> = {
   privacy: {
@@ -30,13 +31,31 @@ const LEGAL_COPY: Record<string, { title: string; summary: string; sections: str
   },
 };
 
+const CONNECTED_COPY: typeof LEGAL_COPY = {
+  privacy: {title:'Privacy notice — connected pilot',summary:'Interim test disclosure, not a final commercial privacy policy.',sections:[
+    'Connected mode uses Supabase Auth, a hosted database and private file storage. Account profiles, preferences, reservation requests, messages, reviews and support inquiries may persist across devices. The documented database hosting region is Frankfurt, Germany.',
+    'Use synthetic test data only. Do not submit identity documents, payment cards, private calendar credentials to support, or real booking details. Authorized test hosts may use the dedicated private calendar integration; external image and map services may receive normal network request information.',
+    'Clearing browser storage does not delete hosted records. Contact the private in-app support form for test account or data issues. Operator identity, lawful basis, retention, deletion and cross-border data requirements must be finalized before accepting real customer data.'
+  ]},
+  terms: {title:'Terms — connected pilot',summary:'Internal testing, not an active commercial accommodation service.',sections:[
+    'Connected booking requests, host acceptance, calendars and messages may persist in the hosted test database. Test reservations do not authorize real stays, deposits or payments. Instant booking is disabled.',
+    'Use only authorized synthetic listings and photographs. Do not represent internal review or test listings as independently verified real accommodation.',
+    'Payments, subscriptions and payouts are disabled. Final rental terms, cancellation, dispute handling, host obligations and operator details require review before real stays are accepted.'
+  ]},
+  cookies: {title:'Cookie and storage notice — connected pilot',summary:'Browser and hosted storage are used in connected mode.',sections:[
+    'Authentication session cookies support sign-in. Local storage and IndexedDB may retain device preferences and drafts. Connected account records are stored remotely; clearing browser data does not delete those records.',
+    'Do not share test credentials. Use the private in-app support form for account or data issues.'
+  ]}
+};
+function legalDoc(slug:string){const copy=getAppMode()==='connected'?CONNECTED_COPY:LEGAL_COPY;return copy[slug]??copy.privacy;}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const doc = LEGAL_COPY[slug] ?? LEGAL_COPY.privacy;
+  const doc = legalDoc(slug);
   return {
     title: `${doc.title} (Draft template)`,
     robots: { index: false, follow: false },
@@ -49,7 +68,7 @@ export default async function LegalPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const doc = LEGAL_COPY[slug] ?? LEGAL_COPY.privacy;
+  const doc = legalDoc(slug);
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 min-h-[65vh] space-y-6">
