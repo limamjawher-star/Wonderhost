@@ -4,7 +4,7 @@ import { SearchResultsClient } from '@/components/SearchResultsClient';
 
 export const metadata: Metadata = {
   title: 'Explore stays',
-  description: 'Search and filter vacation rentals around the world on WonderHost.',
+  description: 'Search and filter vacation rentals across Tunisia on WonderHost.',
 };
 
 export default function SearchPage() {

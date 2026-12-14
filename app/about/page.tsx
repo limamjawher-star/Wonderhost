@@ -14,14 +14,14 @@ export default function AboutPage() {
           About WonderHost
         </div>
         <h1 className="font-serif-display text-4xl sm:text-5xl font-bold text-wh-navy">
-          Wonderful stays. Everywhere.
+          Wonderful stays across Tunisia.
         </h1>
       </div>
       <p className="text-sm sm:text-base text-wh-navy leading-relaxed">
-        WonderHost is an editorial international vacation rental marketplace and host workspace. It showcases calm, photography-first discovery across villas, mountain chalets, riads, beachfront pavilions, and heritage city apartments.
+        WonderHost is an Tunisia-focused vacation rental marketplace and host workspace. It connects local travelers and Tunisians living abroad with villas, chalets, guesthouses and apartments in Tunisia.
       </p>
       <p className="text-sm text-wh-muted leading-relaxed">
-        Properties, hosts, reviews, reference exchange rates, and sample booking requests in this preview are stored locally in your browser without external payments or live reservations.
+        This is an internal test. Demo data is fictional; connected test records can be stored remotely. Payments and real stays are not enabled.
       </p>
       <div className="flex gap-4 pt-2">
         <Link href="/search" className="px-5 py-2.5 rounded-full bg-wh-navy text-wh-white text-xs font-semibold">

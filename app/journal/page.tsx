@@ -16,18 +16,18 @@ const STORIES = [
     href: '/search?destination=Ain%20Draham',
   },
   {
-    title: 'Courtyard architecture and morning light in Marrakech',
-    region: 'Marrakech-Safi, Morocco',
-    image: '/images/stays/riad.jpg',
-    excerpt: 'How tadelakt lime plaster and shaded citrus patios create natural thermal calm.',
-    href: '/search?destination=Marrakech',
+    title: 'Plan a family getaway on the Cap Bon coast',
+    region: 'Nabeul, Tunisia',
+    image: '',
+    excerpt: 'Explore the coastal towns of Hammamet, Nabeul and Kelibia and plan your next family stay.',
+    href: '/search?destination=Nabeul',
   },
   {
-    title: 'Designing a remote-work sabbatical along Portugal’s coast',
-    region: 'Lisbon, Portugal',
-    image: '/images/stays/apartment.jpg',
-    excerpt: 'High-speed fiber, quiet Pombaline salons, and late-afternoon walks above the Tagus.',
-    href: '/search?destination=Lisbon',
+    title: 'Coming home to Djerba',
+    region: 'Medenine, Tunisia',
+    image: '',
+    excerpt: 'Plan a return to the island with family, from quiet guesthouses to longer holiday stays.',
+    href: '/search?destination=Djerba',
   },
 ];
 
