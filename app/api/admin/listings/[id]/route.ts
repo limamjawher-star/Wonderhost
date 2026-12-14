@@ -19,32 +19,34 @@ const moderateListingBodySchema = z.object({
   selected: z.boolean().optional(),
 });
 
+const privateHeaders={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
+export const dynamic='force-dynamic';
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireRole('admin');
   if (!auth.ok) {
-    return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
+    return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status, headers: privateHeaders });
   }
 
   const { id } = await context.params;
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
-    return NextResponse.json({ error: 'Invalid property UUID', code: 'INVALID_ID' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid property UUID', code: 'INVALID_ID' }, { status: 400, headers: privateHeaders });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body', code: 'INVALID_JSON' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid JSON request body', code: 'INVALID_JSON' }, { status: 400, headers: privateHeaders });
   }
 
   const parsed = moderateListingBodySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message ?? 'Invalid moderation payload', code: 'VALIDATION_ERROR' },
-      { status: 400 }
+      { status: 400, headers: privateHeaders }
     );
   }
 
@@ -58,8 +60,8 @@ export async function PATCH(
   });
 
   if (!result.ok) {
-    return NextResponse.json({ error: result.error, code: result.code }, { status: 400 });
+    return NextResponse.json({ error: result.error, code: result.code }, { status: 400, headers: privateHeaders });
   }
 
-  return NextResponse.json({ property: result.data });
+  return NextResponse.json({ property: result.data }, {headers:privateHeaders});
 }

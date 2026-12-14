@@ -61,6 +61,9 @@ jobs:
           if test -f /tmp/wh-release.json; then jq -c '{releaseCommit,tndMinorDigits,paymentsActive,discoveryVersion,calendarSubscriptionVersion}' /tmp/wh-release.json || true; fi
           exit 1
 
+      - name: Hosted anonymous security regression
+        if: github.event_name != 'pull_request'
+        run: node scripts/verify-hosted-security.mjs
       - name: Install hosted browser verification
         if: github.event_name != 'pull_request'
         run: |

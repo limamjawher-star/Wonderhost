@@ -4,33 +4,35 @@ import { createMarketplaceRepository } from '@/lib/repositories';
 import { bookingRequestSchema } from '@/lib/schemas';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 
+const privateHeaders={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
+export const dynamic='force-dynamic';
 export async function GET() {
   const auth = await getServerAuthContext();
   if (!auth.ok) {
-    return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
+    return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status, headers: privateHeaders });
   }
 
   const supabase = await getSupabaseServerClient();
   const repo = createMarketplaceRepository(supabase);
   const result = await repo.listUserReservations(auth.data.userId);
   if (!result.ok) {
-    return NextResponse.json({ error: result.error, code: result.code }, { status: 400 });
+    return NextResponse.json({ error: result.error, code: result.code }, { status: 400, headers: privateHeaders });
   }
 
-  return NextResponse.json({ reservations: result.data });
+  return NextResponse.json({ reservations: result.data }, {headers:privateHeaders});
 }
 
 export async function POST(request: NextRequest) {
   const auth = await getServerAuthContext();
   if (!auth.ok) {
-    return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
+    return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status, headers: privateHeaders });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body', code: 'INVALID_JSON' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid JSON request body', code: 'INVALID_JSON' }, { status: 400, headers: privateHeaders });
   }
 
   const record = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
@@ -41,14 +43,14 @@ export async function POST(request: NextRequest) {
       : undefined;
 
   if (!propertyId) {
-    return NextResponse.json({ error: 'propertyId is required', code: 'MISSING_PROPERTY' }, { status: 400 });
+    return NextResponse.json({ error: 'propertyId is required', code: 'MISSING_PROPERTY' }, { status: 400, headers: privateHeaders });
   }
 
   const parsed = bookingRequestSchema.safeParse(record);
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message ?? 'Validation failed', code: 'VALIDATION_ERROR' },
-      { status: 400 }
+      { status: 400, headers: privateHeaders }
     );
   }
 
@@ -68,8 +70,8 @@ export async function POST(request: NextRequest) {
   });
 
   if (!result.ok) {
-    return NextResponse.json({ error: result.error, code: result.code }, { status: 409 });
+    return NextResponse.json({ error: result.error, code: result.code }, { status: 409, headers: privateHeaders });
   }
 
-  return NextResponse.json({ reservation: result.data }, { status: 201 });
+  return NextResponse.json({ reservation: result.data }, { status: 201, headers: privateHeaders });
 }

@@ -24,6 +24,6 @@ export async function GET() {
       scheduledCalendarVersion:'worker-v1',
       scheduledCalendarConfigured:process.env.WH_CALENDAR_SYNC_ENABLED==='true'&&/^[0-9a-f]{64}$/i.test(process.env.WH_CALENDAR_ENCRYPTION_KEY??'')&&Boolean(process.env.WH_CALENDAR_WORKER_KEY),
     },
-    { status: env.configError ? 503 : 200 }
+    { status: env.configError ? 503 : 200, headers:{'Cache-Control':'no-store'} }
   );
 }
