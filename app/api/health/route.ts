@@ -11,6 +11,8 @@ export async function GET() {
       paymentsActive: false,
       releaseCommit: process.env.NEXT_PUBLIC_RELEASE_COMMIT || null,
       tndMinorDigits: 3,
+      discoveryVersion:'server-v1',
+      calendarSubscriptionVersion:'revocable-v1',
     },
     { status: env.configError ? 503 : 200 }
   );
