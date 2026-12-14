@@ -343,3 +343,12 @@ test('iCal snapshot merges dates, clips horizon and never accepts recurring or e
  assert.throws(()=>parseCalendarSnapshot(wrap(event('20260101','20260102')),'2027-01-02'));
  assert.throws(()=>parseCalendarSnapshot(input.replace('20270101','20270230'),'2027-01-02'));
 });
+
+import {parseRemoteCalendarUrl,isPublicIPv4} from './remote-calendar-policy';
+test('remote calendar allowlist rejects SSRF and credential tricks',()=>{
+ assert.equal(parseRemoteCalendarUrl('https://www.airbnb.com/calendar/ical/123456.ics?s=example123').hostname,'www.airbnb.com');
+ assert.equal(parseRemoteCalendarUrl('https://ical.booking.com/v1/export?key=example123').hostname,'ical.booking.com');
+ for(const bad of ['https://127.0.0.1/','http://www.airbnb.com/calendar/ical/123.ics?s=example123','https://www.airbnb.com.evil.test/calendar/ical/123.ics?s=example123','https://user@www.airbnb.com/calendar/ical/123.ics?s=example123','https://www.airbnb.com:8443/calendar/ical/123.ics?s=example123','https://www.airbnb.com/calendar/ical/123.ics?s=example123&redirect=evil','https://ical.booking.com/v1/export?key=example123&key=example456'])assert.throws(()=>parseRemoteCalendarUrl(bad));
+ for(const ip of ['127.0.0.1','10.2.3.4','172.16.0.1','192.168.1.2','169.254.169.254','100.64.0.1','192.0.2.1','198.51.100.1','203.0.113.1','224.1.1.1','::1'])assert.equal(isPublicIPv4(ip),false);
+ assert.equal(isPublicIPv4('8.8.8.8'),true);
+});

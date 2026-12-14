@@ -239,6 +239,15 @@ try{
  assert.equal(check(await host.rpc('replace_calendar_snapshot',{p_id:pid,p_ranges:[],p_clear:true})),0);
  assert.ok(!check(await host.rpc('read_host_calendar_ranges',{p_id:pid})).some(x=>x.start_date===date(150)));
  console.log('PASS: imported availability blocks bookings, rejects conflicts atomically, survives manual unblock, exports dates and clears explicitly');
+ const remotePath=base+'/api/calendar/remote?propertyId='+pid;
+ const remoteHeaders={Origin:base,'Content-Type':'text/plain'};
+ const deniedRemote=await b.request.post(remotePath,{headers:remoteHeaders,data:'https://www.airbnb.com/calendar/ical/12345.ics?s=example123'});
+ assert.equal(deniedRemote.status(),403);
+ for(const invalid of ['http://127.0.0.1/','https://www.airbnb.com.evil.test/calendar/ical/123.ics?s=example123','https://ical.booking.com/v1/export?key=example123&redirect=http://localhost']){
+  const rejected=await h.request.post(remotePath,{headers:remoteHeaders,data:invalid});assert.equal(rejected.status(),400);
+ }
+ assert.equal((await h.request.post(remotePath,{headers:{Origin:'https://foreign.example'},data:'https://www.airbnb.com/calendar/ical/123.ics?s=example123'})).status(),403);
+ console.log('PASS: remote calendar rejects unsupported destinations, unauthorized users and foreign origins without contacting external providers');
 }catch(error){
  for(const [role,p] of Object.entries(pages)){
   const main=await p.locator('main').innerText({timeout:3000}).catch(()=>'(main unavailable)');

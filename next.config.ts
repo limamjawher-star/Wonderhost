@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
+      { protocol:'https',hostname:'upload.wikimedia.org',port:'',pathname:'/wikipedia/commons/d/dc/Beach_at_Djerba.jpg',search:'' },
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
