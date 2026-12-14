@@ -1,0 +1,4 @@
+# Final pilot security and reconciliation
+PR #25 passed all three workflows. Its request-only constraint was applied to hosted Supabase, validated and merged. PR #24 hosted logs confirmed exact revision plus desktop 1440×900 and mobile 390×844 read-only smoke. PR #18 is superseded by PR #19. PR #14's TND, discovery, schema and market changes are superseded by the subsequent merged releases; its unmerged connected-mode legal disclosure is preserved here, updated for current test-only behavior. No stale migrations are replayed.
+
+The pilot remains synthetic-only, with no real listing or reservations. The scheduler is not activated. Operator legal details, SMTP, real provider feeds, independent host/property review and authenticated hosted certification are required before real stays. These notices are operational disclosures, not legal clearance.
