@@ -9,6 +9,8 @@ export async function GET() {
       mode: env.mode,
       supabaseConfigured: env.supabaseConfigured,
       paymentsActive: false,
+      releaseCommit: process.env.NEXT_PUBLIC_RELEASE_COMMIT || null,
+      tndMinorDigits: 3,
     },
     { status: env.configError ? 503 : 200 }
   );

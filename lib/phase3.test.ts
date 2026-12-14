@@ -309,3 +309,18 @@ test('native millime entry roundtrips without FX conversion',()=>{
  assert.equal(minorToMajor(150501,'TND'),150.501);
  assert.throws(()=>majorToMinor(-1,'TND'));
 });
+
+import { PILOT_REVIEW_CHECKS,pilotReviewReason } from './property-review';
+import { buildBusyCalendar } from './ical-export';
+test('pilot review requires every attestation',()=>{
+ const ids=PILOT_REVIEW_CHECKS.map(c=>c.id);
+ assert.equal(pilotReviewReason(ids.slice(0,-1)),null);
+ assert.match(pilotReviewReason(ids)??'',/Not a verified-property certification/);
+});
+test('iCal groups contiguous days, excludes invalid dates and emits only busy events',()=>{
+ const result=buildBusyCalendar('test-property',['2027-01-02','2027-01-01','2027-01-02','2027-01-05','bad'],'2027-01-01','2027-01-06',new Date('2026-12-14T10:00:00Z'));
+ assert.equal((result.match(/BEGIN:VEVENT/g)??[]).length,2);
+ assert.ok(result.includes('DTSTART;VALUE=DATE:20270101\r\nDTEND;VALUE=DATE:20270103'));
+ assert.ok(result.includes('SUMMARY:Unavailable'));
+ assert.ok(!result.includes('ATTENDEE'));
+});

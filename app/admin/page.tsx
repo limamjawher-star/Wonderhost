@@ -21,6 +21,8 @@ import {
 import { CURRENCY_LIST, DEMO_RATES_NOTE, POPULAR_DESTINATIONS } from '@/config/platform';
 import type { CurrencyCode, Plan, UserRole } from '@/data/types';
 import { useApp } from '@/i18n/context';
+import { PILOT_REVIEW_CHECKS, pilotReviewReason, type PilotReviewCheck } from '@/lib/property-review';
+import { StayImage } from '@/components/StayImage';
 
 type AdminTab =
   | 'overview'
@@ -57,6 +59,8 @@ export default function AdminDashboardPage() {
   } = useApp();
 
   const [tab, setTab] = useState<AdminTab>('approvals');
+  const [reviewChecks,setReviewChecks] = useState<Record<string,PilotReviewCheck[]>>({});
+  const [approvalBusy,setApprovalBusy] = useState<string|null>(null);
   const [searchProp, setSearchProp] = useState('');
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -114,18 +118,24 @@ export default function AdminDashboardPage() {
     { id: 'audit', label: `Audit log (${auditLog.length})`, icon: Settings },
   ];
 
-  const handleApprove = (id: string, title: string) => {
-    updatePropertyOverride(
+  const handleApprove = async (id: string, title: string) => {
+    if(approvalBusy)return;
+    const reason=appMode==='connected'?pilotReviewReason(reviewChecks[id]??[]):'Published to public marketplace catalog';
+    if(!reason){pushToast('Complete all pilot review checks before approval.','error');return;}
+    setApprovalBusy(id);
+    try {
+    const ok=await updatePropertyOverride(
       id,
       { status: 'published', rejectionReason: undefined, moderationNote: undefined },
       {
         actor: actorName,
         action: 'Listing approved',
-        details: 'Published to public marketplace catalog',
+        details: reason,
       },
       true
     );
-    if(appMode==='demo')pushToast(`${title} approved and published`, 'success');
+    if(ok){setReviewChecks(prev=>{const next={...prev};delete next[id];return next;});if(appMode==='demo')pushToast(`${title} approved and published`, 'success');}
+    }finally{setApprovalBusy(null);}
   };
 
   const handleRequestChanges = (id: string, title: string) => {
@@ -354,8 +364,9 @@ export default function AdminDashboardPage() {
                         <div className="flex flex-wrap gap-2 shrink-0">
                           <button
                             type="button"
-                            onClick={() => handleApprove(p.id, p.title)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-wh-success text-wh-white text-xs font-semibold cursor-pointer"
+                            onClick={() => void handleApprove(p.id, p.title)}
+                            disabled={Boolean(approvalBusy)||(appMode==='connected'&&!pilotReviewReason(reviewChecks[p.id]??[]))}
+                            className="disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-wh-success text-wh-white text-xs font-semibold cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>{t('approveAction')}</span>
@@ -395,6 +406,12 @@ export default function AdminDashboardPage() {
                         </div>
                       </div>
 
+                      {appMode==='connected' && <fieldset className="rounded-xl border border-wh-border bg-wh-cream/40 p-4 space-y-3">
+                        <legend className="px-2 font-semibold text-sm text-wh-navy">Internal pilot review checklist</legend>
+                        <p className="text-xs text-wh-muted">Record only checks actually performed. For synthetic tests, use the test fixture as evidence. Do not upload identity documents or personal information. Publication approval is not an ownership or safety guarantee.</p>
+                        {p.images.length>0 && <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{p.images.map((src,i)=><StayImage key={i} src={src} alt={p.title+' photo '+(i+1)} category={p.category}/>)}</div>}
+                        {PILOT_REVIEW_CHECKS.map(check=><label key={check.id} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={(reviewChecks[p.id]??[]).includes(check.id)} onChange={e=>{const checked=e.target.checked;setReviewChecks(prev=>({...prev,[p.id]:checked?Array.from(new Set([...(prev[p.id]??[]),check.id])):(prev[p.id]??[]).filter(id=>id!==check.id)}));}} className="mt-1 accent-wh-navy"/><span>{check.label}</span></label>)}
+                      </fieldset>}
                       {changesId === p.id && (
                         <div className="pt-3 border-t border-wh-border flex flex-col sm:flex-row gap-2">
                           <input
@@ -516,10 +533,10 @@ export default function AdminDashboardPage() {
                           {p.status !== 'published' && (
                             <button
                               type="button"
-                              onClick={() => handleApprove(p.id, p.title)}
+                              onClick={() => appMode==='connected'?setTab('approvals'):void handleApprove(p.id,p.title)}
                               className="px-3 py-1 rounded-full bg-wh-success text-wh-white text-xs font-semibold cursor-pointer"
                             >
-                              {t('approveAction')}
+                              {appMode==='connected'?'Review in queue':t('approveAction')}
                             </button>
                           )}
                           {p.status !== 'suspended' && (

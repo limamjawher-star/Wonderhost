@@ -71,7 +71,13 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
     }
   }
 
-  private async listPropertyPage(includeOwned: boolean, offset: number): Promise<RepositoryResult<Property[]>> {
+  async discoverPage(scope:{city?:string;category?:PropertyCategory;guests?:number;after?:string}):Promise<RepositoryResult<Property[]>>{
+    const precision=await this.client.from('currencies').select('minor_digits').eq('code','TND').single();
+    if(precision.error || precision.data?.minor_digits!==CURRENCIES.TND.minorDigits)return {ok:false,code:'CURRENCY_SCHEMA_MISMATCH',error:'Currency schema mismatch'};
+    return this.listPropertyPage(false,0,scope);
+  }
+
+  private async listPropertyPage(includeOwned: boolean, offset: number, scope?:{city?:string;category?:PropertyCategory;guests?:number;after?:string}): Promise<RepositoryResult<Property[]>> {
     let query = this.client
       .from('properties')
       .select(
@@ -85,7 +91,11 @@ export class SupabaseMarketplaceRepository implements MarketplaceRepository {
       )
       .eq('is_demo',false).eq('country_name','Tunisia').eq('timezone','Africa/Tunis');
     if(!includeOwned) query=query.eq('status','published');
-    const {data,error}=await query.order('created_at',{ascending:false}).order('id').range(offset, offset + CATALOG_PAGE_SIZE - 1);
+    if(scope?.city)query=query.eq('city_name',scope.city);
+    if(scope?.category)query=query.eq('category_slug',scope.category);
+    if(scope?.guests)query=query.gte('max_guests',scope.guests);
+    if(scope?.after)query=query.gt('id',scope.after);
+    const {data,error}=await (scope?query.order('id').limit(CATALOG_PAGE_SIZE):query.order('created_at',{ascending:false}).order('id').range(offset, offset + CATALOG_PAGE_SIZE - 1));
 
     if (error) {
       return { ok: false, code: error.code ?? 'DB_QUERY_FAILED', error: error.message };
