@@ -18,26 +18,26 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'WonderHost', statusBarStyle: 'default' },
   icons: { apple: '/pwa/icon-192.png' },
   title: {
-    default: 'WonderHost — Wonderful stays. Everywhere.',
+    default: 'WonderHost — Wonderful stays across Tunisia.',
     template: '%s | WonderHost',
   },
   description:
-    'Discover remarkable homes, cliffside villas, mountain chalets, and peaceful retreats around the world.',
+    'Discover remarkable homes, cliffside villas, mountain chalets, and peaceful retreats across Tunisia.',
   robots: {
     index: false,
     follow: false,
   },
   openGraph: {
-    title: 'WonderHost — Wonderful stays. Everywhere.',
+    title: 'WonderHost — Wonderful stays across Tunisia.',
     description:
-      'Discover remarkable homes and unforgettable escapes around the world.',
+      'Discover remarkable homes and unforgettable escapes across Tunisia.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'WonderHost — Wonderful stays. Everywhere.',
+    title: 'WonderHost — Wonderful stays across Tunisia.',
     description:
-      'Discover remarkable homes and unforgettable escapes around the world.',
+      'Discover remarkable homes and unforgettable escapes across Tunisia.',
   },
 };
 

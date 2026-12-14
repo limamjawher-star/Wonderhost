@@ -19,8 +19,8 @@ import { useApp } from '@/i18n/context';
 const BENEFITS = [
   {
     icon: Globe2,
-    title: 'International visibility',
-    body: 'Reach global travelers searching across destinations, categories, and multi-currency previews.',
+    title: 'Reach travelers at home and abroad',
+    body: 'Showcase your Tunisian property to local travelers and Tunisians living abroad.',
   },
   {
     icon: Sparkles,

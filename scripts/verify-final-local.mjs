@@ -19,10 +19,10 @@ try {
  await page.getByRole('heading',{name:'Type',exact:true}).waitFor();
  await next();
  await page.getByRole('heading',{name:'Location',exact:true}).waitFor();
- await page.getByLabel('Property local timezone').fill('Invalid/Timezone');
- await next();
- await page.getByRole('alert').filter({hasText:'Enter a valid IANA timezone.'}).waitFor();
- await page.getByLabel('Property local timezone').fill('Africa/Tunis');
+ assert.equal(await page.getByLabel('Country',{exact:true}).inputValue(),'Tunisia');
+ assert.equal(await page.getByLabel('Property local timezone').inputValue(),'Africa/Tunis');
+ assert.equal(await page.getByLabel('Country',{exact:true}).getAttribute('readonly'),'');
+ assert.equal(await page.getByLabel('Property local timezone').getAttribute('readonly'),'');
  await next();
  await page.getByPlaceholder('Pine Crest Stone Villa').fill(title);
  await page.reload();
@@ -56,7 +56,7 @@ try {
  // Newest ordering ensures the newly approved listing is in the first page.
  await page.getByRole('combobox',{name:'Sort by'}).selectOption('newest');
  await page.getByText(title,{exact:true}).first().waitFor();
- console.log('PASS: eleven-step onboarding, invalid timezone, draft refresh, real PNG upload and admin publication');
+ console.log('PASS: eleven-step onboarding, locked Tunisia location, draft refresh, real PNG upload and admin publication');
  await signIn('Amira Haddad','/account');
  await go('/stays/kroumirie-stone-lodge-ain-draham');
  await page.getByRole('button',{name:'Message host'}).click();

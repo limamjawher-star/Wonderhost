@@ -15,8 +15,8 @@ export default function HostStorefrontPage() {
   const [msgText, setMsgText] = useState('');
 
   const host = useMemo(
-    () => hosts.find((h) => h.slug === params?.slug && h.status !== 'suspended') ?? null,
-    [hosts, params?.slug]
+    () => hosts.find((h) => h.slug === params?.slug && h.status !== 'suspended' && publishedProperties.some(p=>p.hostId===h.id)) ?? null,
+    [hosts, params?.slug, publishedProperties]
   );
 
   const hostListings = useMemo(

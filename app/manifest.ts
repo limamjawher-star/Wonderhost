@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'WonderHost',
     short_name: 'WonderHost',
-    description: 'Wonderful stays. Everywhere.',
+    description: 'Wonderful stays across Tunisia.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

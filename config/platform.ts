@@ -9,7 +9,7 @@ import type {
 
 export const BRAND = {
   name: 'WonderHost',
-  tagline: 'Wonderful stays. Everywhere.',
+  tagline: 'Wonderful stays across Tunisia.',
   supportEmail: 'hello@wonderhost.example',
   demoNotice: 'Sample catalog for preview. No real reservations or payments are processed.',
 } as const;
@@ -107,10 +107,6 @@ export const AMENITIES: { id: AmenityKey; labelKey: string }[] = [
 ];
 
 export const POPULAR_DESTINATIONS = [
-  { city: 'Ain Draham', region: 'Jendouba', country: 'Tunisia', image: '/images/stays/chalet.jpg' },
-  { city: 'Bali', region: 'Indonesia', country: 'Indonesia', image: '/images/stays/beachfront.jpg' },
-  { city: 'Marrakech', region: 'Marrakech-Safi', country: 'Morocco', image: '/images/stays/riad.jpg' },
-  { city: 'Santorini', region: 'Cyclades', country: 'Greece', image: '/images/stays/hero-villa.jpg' },
-  { city: 'Lisbon', region: 'Lisboa', country: 'Portugal', image: '/images/stays/apartment.jpg' },
-  { city: 'Swiss Alps', region: 'Valais', country: 'Switzerland', image: '/images/stays/cabin.jpg' },
+  { city: 'Ain Draham', region: 'Jendouba', country: 'Tunisia', image: '' },
+  { city: 'Tabarka', region: 'Jendouba', country: 'Tunisia', image: '' },
 ] as const;

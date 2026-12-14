@@ -26,11 +26,11 @@ export function PropertyMap({ properties, heightClass = 'h-[520px]' }: PropertyM
     }
 
     const first = properties.find(p => p.mapLocationKnown !== false && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180);
-    const center: [number, number] = first ? [first.lat, first.lng] : [36.7785, 8.6869];
+    const center: [number, number] = first ? [first.lat, first.lng] : [34.0, 9.7];
 
     const map = L.map(containerRef.current, {
       center,
-      zoom: properties.length === 1 ? 11 : 4,
+      zoom: properties.length === 1 ? 11 : 6,
       scrollWheelZoom: false,
     });
     mapRef.current = map;

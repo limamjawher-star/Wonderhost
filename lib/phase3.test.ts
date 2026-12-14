@@ -281,3 +281,14 @@ test('native currency report formatting respects French and Arabic locale',()=>{
   assert.equal(nativeMoney(12345,'EUR','fr'),new Intl.NumberFormat('fr-TN',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(123.45));
   assert.equal(nativeMoney(12345,'EUR','ar'),new Intl.NumberFormat('ar-TN',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(123.45));
 });
+
+
+import {isTunisiaStay, marketProperties, TUNISIA_DESTINATIONS} from '../config/tunisia-market';
+test('Tunisia market never exposes foreign fixture properties',()=>{
+ const local=marketProperties(SEED_PROPERTIES);
+ assert.equal(local.length,8);
+ assert.ok(local.every(isTunisiaStay));
+ assert.equal(isTunisiaStay({...local[0],country:'France'}),false);
+ assert.equal(isTunisiaStay({...local[0],timezone:'Europe/Paris'}),false);
+ assert.equal(TUNISIA_DESTINATIONS.length,15);
+});
