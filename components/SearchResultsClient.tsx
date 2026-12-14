@@ -153,7 +153,7 @@ export function SearchResultsClient() {
       {/* Reserved space search bar block (prevents layout jump on scroll collapse) */}
       <div
         ref={searchBarSentinelRef}
-        className="border-b border-wh-border bg-wh-white"
+        className="border-b border-wh-border bg-wh-cream"
       >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-5">
           <SearchBar
@@ -173,13 +173,13 @@ export function SearchResultsClient() {
       </div>
 
       {/* Results Editorial Heading matching screenshot 1 */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8 pb-6">
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-10 pb-7">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
             <div className="text-xs font-semibold uppercase tracking-widest text-wh-coral">
               {t('resultsEyebrow')}
             </div>
-            <h1 className="font-serif-display text-3xl sm:text-4xl lg:text-[42px] font-semibold text-wh-navy leading-tight">
+            <h1 className="wh-editorial-heading text-4xl sm:text-5xl lg:text-6xl text-wh-navy">
               {filters.destination
                 ? t('resultsHeadingIn', { destination: filters.destination })
                 : t('resultsHeadingWorldwide')}
@@ -339,7 +339,7 @@ export function SearchResultsClient() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 lg:gap-6">
             {visibleStays.map((prop, idx) => (
               <PropertyCard key={prop.id} property={prop} priority={idx === 0} comparison={comparison.control(prop.id)} trip={filters} />
             ))}

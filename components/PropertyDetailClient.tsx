@@ -719,7 +719,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
                 </>
               )}
             </div>
-            <h1 className="font-serif-display text-3xl sm:text-4xl lg:text-[42px] font-bold text-wh-navy leading-tight">
+            <h1 className="wh-editorial-heading text-4xl sm:text-5xl lg:text-6xl text-wh-navy">
               {property.title}
             </h1>
             <div className="flex flex-wrap items-center gap-3 text-sm text-wh-muted">
@@ -763,7 +763,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
         </div>
 
         {/* 5-Photo Editorial Gallery Grid */}
-        <div className="relative grid grid-cols-1 md:grid-cols-4 gap-2.5 rounded-2xl overflow-hidden">
+        <div className="relative grid grid-cols-1 md:grid-cols-4 gap-2 rounded-[1.75rem] overflow-hidden bg-wh-cream">
           <button
             type="button"
             onClick={() => {
@@ -817,7 +817,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
           {/* Left column */}
           <div className="lg:col-span-7 xl:col-span-8 space-y-8">
             {/* Key specs */}
-            <div className="flex flex-wrap items-center gap-4 pb-6 border-b border-wh-border text-sm text-wh-navy">
+            <div className="flex flex-wrap items-center gap-4 p-5 rounded-2xl bg-wh-cream border border-wh-border text-sm text-wh-navy">
               <span className="inline-flex items-center gap-2">
                 <Users className="w-4 h-4 text-wh-muted" />
                 {t('guestsMeta', { count: property.maxGuests })}
@@ -1186,7 +1186,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
 
           {/* Right column: Sticky Booking Card (desktop) */}
           <aside className="hidden lg:block lg:col-span-5 xl:col-span-4 sticky top-24">
-            <div className="rounded-2xl border border-wh-border bg-wh-white p-6 shadow-sm">
+            <div className="wh-booking-panel rounded-[1.5rem] border border-wh-border bg-wh-white p-6">
               {renderBookingFormContent()}
             </div>
           </aside>

@@ -3,13 +3,13 @@
 :root {
   --font-cormorant: 'Cormorant Garamond Variable';
   --font-manrope: 'Manrope Variable';
-  --wh-navy: #172B4D;
-  --wh-coral: #FF595E;
-  --wh-coral-hover: #E94B50;
+  --wh-navy: #123E3A;
+  --wh-coral: #AD4B32;
+  --wh-coral-hover: #943C28;
   --wh-white: #FFFFFF;
-  --wh-cream: #F7F5F1;
-  --wh-muted: #667085;
-  --wh-border: #E8E3DC;
+  --wh-cream: #F5F1E7;
+  --wh-muted: #52645F;
+  --wh-border: #DEDCD1;
   --wh-success: #25845D;
   --wh-error: #DC3545;
   --wh-warning: #B45309;
@@ -69,3 +69,22 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* WonderHost / Mediterranean editorial identity. Legacy semantic tokens retained
+   so every existing operational screen inherits the new brand without rewiring. */
+:root { --wh-sand:#F5F1E7; --wh-sea:#123E3A; --wh-clay:#AD4B32; }
+::selection { background:#DDE9DF; color:var(--wh-navy); }
+:where(button,a,input,select,textarea):focus-visible { outline:2px solid var(--wh-coral); outline-offset:3px; }
+.wh-editorial-heading { font-family:var(--font-serif); letter-spacing:-.045em; line-height:.98; font-weight:600; }
+.wh-editorial-heading:lang(ar) { font-family:var(--font-sans); letter-spacing:0; line-height:1.25; }
+.wh-kicker { font-size:.7rem; font-weight:800; letter-spacing:.17em; text-transform:uppercase; }
+.wh-kicker:lang(ar) { letter-spacing:0; }
+.wh-stay-card { background:white; border:1px solid var(--wh-border); border-radius:1.25rem; transition:border-color .2s,box-shadow .2s; min-width:0; }
+.wh-stay-card:hover { border-color:#9BADA2; box-shadow:0 10px 28px #123e3a0b; }
+.wh-workspace { color:var(--wh-navy); }
+.wh-workspace-heading { background:var(--wh-cream); border:1px solid var(--wh-border); border-radius:1.5rem; padding:1.5rem; }
+.wh-workspace-nav { border:1px solid var(--wh-border); background:var(--wh-cream); padding:.5rem; border-radius:1rem; }
+.wh-workspace :where(table) { font-variant-numeric:tabular-nums; }
+.wh-workspace :where(th) { font-weight:700; }
+.wh-booking-panel { box-shadow:0 16px 40px #123e3a0d; }
+@media(min-width:1024px) { .wh-workspace-nav { position:sticky; top:90px; } }

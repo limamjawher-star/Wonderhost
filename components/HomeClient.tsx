@@ -1,390 +1,73 @@
 'use client';
-
-import React, { useMemo } from 'react';
-import Image from 'next/image';
+import {useMemo,useState} from 'react';
 import Link from 'next/link';
-import {
-  ArrowRight,
-  Building2,
-  Compass,
-  Home,
-  Hotel,
-  Mountain,
-  Tent,
-  Trees,
-  Waves,
-} from 'lucide-react';
-import {
-  EXPERIENCE_TAGS,
-  PROPERTY_CATEGORIES,
-} from '@/config/platform';
-import type { Property, PropertyCategory } from '@/data/types';
-import { useApp } from '@/i18n/context';
-import { PropertyCard } from './PropertyCard';
-import { SearchBar } from './SearchBar';
-import { StayImage } from './StayImage';
-import { activeOfferDiscount } from '@/lib/pricing';
-import { TUNISIA_DESTINATIONS } from '@/config/tunisia-market';
-import { TUNISIA_EDITORIAL } from '@/config/tunisia-editorial';
-import { convertMinorUnits } from '@/lib/currency';
+import {ArrowUpRight,ArrowRight,Compass,Home,Waves,Mountain,MapPin,CalendarDays,Wallet,MessageCircle} from 'lucide-react';
+import {useApp} from '@/i18n/context';
+import {PropertyCard} from './PropertyCard';
+import {SearchBar} from './SearchBar';
+import {StayImage} from './StayImage';
+import {TUNISIA_DESTINATIONS} from '@/config/tunisia-market';
+import {TUNISIA_EDITORIAL} from '@/config/tunisia-editorial';
+import {PROPERTY_CATEGORIES,EXPERIENCE_TAGS} from '@/config/platform';
+import type {Property} from '@/data/types';
 
-function CategoryIcon({ category }: { category: PropertyCategory }) {
-  const cls = 'w-5 h-5 text-wh-navy';
-  switch (category) {
-    case 'villa':
-      return <Home className={cls} strokeWidth={1.7} />;
-    case 'apartment':
-      return <Building2 className={cls} strokeWidth={1.7} />;
-    case 'chalet':
-      return <Mountain className={cls} strokeWidth={1.7} />;
-    case 'boutique_hotel':
-      return <Hotel className={cls} strokeWidth={1.7} />;
-    case 'cabin':
-      return <Trees className={cls} strokeWidth={1.7} />;
-    case 'beachfront':
-      return <Waves className={cls} strokeWidth={1.7} />;
-    case 'unique_stay':
-      return <Tent className={cls} strokeWidth={1.7} />;
-    case 'guesthouse':
-    default:
-      return <Compass className={cls} strokeWidth={1.7} />;
-  }
-}
+const COPY={
+ en:{kicker:'Made for Tunisia',headline:'A little closer to home.',sub:'Discover the Tunisia you love, from the coast to the mountains. Find a place for your next escape or return home.',explore:'Find your next stay',guide:'A country worth exploring',guideSub:'Pick a place, then make it yours.',moods:'What kind of getaway?',moodSub:'Start with the feeling, not a filter form.',coast:'Salt & sunshine',nature:'Into the green',family:'Together again',city:'City hideaways',stays:'Places to call your own',recent:'Pick up where you left off',trust:'Travel on your terms.',request:'Request before you commit',requestSub:'Hosts review your booking request. No online payment is collected during the pilot.',price:'Prices in Tunisian dinars',priceSub:'See native prices and estimated stay totals before requesting.',talk:'Talk to your host',talkSub:'Ask questions about the place, availability and house rules.',host:'Open your door to Tunisia.',hostSub:'Share your accommodation and manage your calendar, pricing and requests from one workspace.',editorial:'Destination photography, not rental inventory.',all:'Browse all stays'},
+ fr:{kicker:'Pensé pour la Tunisie',headline:'Un peu plus près de chez soi.',sub:'Redécouvrez la Tunisie que vous aimez, du littoral aux montagnes. Trouvez votre prochaine escapade ou votre retour au pays.',explore:'Trouver un séjour',guide:'Un pays à redécouvrir',guideSub:'Choisissez votre destination, à votre rythme.',moods:'Votre envie du moment ?',moodSub:'Commencez par une envie, pas par un formulaire.',coast:'Soleil et mer',nature:'Au vert',family:'Tous ensemble',city:'Escapades urbaines',stays:'Des lieux où se sentir chez soi',recent:'Reprendre votre exploration',trust:'Voyagez à votre rythme.',request:'Demandez avant de réserver',requestSub:'Les hôtes examinent votre demande. Aucun paiement en ligne pendant le pilote.',price:'Prix en dinars tunisiens',priceSub:'Consultez les prix et les totaux estimés avant votre demande.',talk:'Échangez avec votre hôte',talkSub:'Posez vos questions sur le lieu, les disponibilités et les règles.',host:'Ouvrez votre porte à la Tunisie.',hostSub:'Proposez votre hébergement et gérez calendrier, tarifs et demandes dans un seul espace.',editorial:'Photos des destinations, non des logements à louer.',all:'Voir les logements'},
+ ar:{kicker:'صُمم لتونس',headline:'أقرب إلى الدار.',sub:'اكتشف تونس التي تحبها، من الساحل إلى الجبال. اختر مكاناً لعطلتك القادمة أو لعودتك إلى الوطن.',explore:'ابحث عن إقامتك',guide:'بلاد تستحق الاكتشاف',guideSub:'اختر وجهتك واستمتع بها على طريقتك.',moods:'كيف تحب أن تقضي عطلتك؟',moodSub:'ابدأ بما تحب، لا بنموذج بحث طويل.',coast:'بحر وشمس',nature:'وسط الطبيعة',family:'لمة العائلة',city:'إقامة في المدينة',stays:'أماكن تشعرك بأنك في بيتك',recent:'أكمل استكشافك',trust:'سافر على طريقتك.',request:'اطلب قبل التأكيد',requestSub:'يراجع المضيف طلب الحجز. لا يتم تحصيل أي دفع إلكتروني خلال المرحلة التجريبية.',price:'الأسعار بالدينار التونسي',priceSub:'اطلع على الأسعار والمجموع التقديري قبل إرسال الطلب.',talk:'تواصل مع مضيفك',talkSub:'اسأل عن المكان والتوفر وقواعد الإقامة.',host:'افتح أبوابك لتونس.',hostSub:'اعرض مكان إقامتك وأدر التقويم والأسعار والطلبات من مساحة واحدة.',editorial:'صور للوجهات وليست لعقارات معروضة للإيجار.',all:'تصفح الإقامات'}
+} as const;
 
-function StayRowSection({
-  title,
-  subtitle,
-  href,
-  items,
-  priorityFirstRow = false,
-}: {
-  title: string;
-  subtitle?: string;
-  href: string;
-  items: Property[];
-  priorityFirstRow?: boolean;
-}) {
-  const { t } = useApp();
-  if (items.length === 0) return null;
-
-  return (
-    <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10">
-      <div className="flex items-end justify-between gap-4 mb-6">
-        <div>
-          <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-wh-navy tracking-tight">
-            {title}
-          </h2>
-          {subtitle && (
-            <p className="text-sm text-wh-muted mt-1 max-w-2xl">{subtitle}</p>
-          )}
-        </div>
-        <Link
-          href={href}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-wh-navy hover:text-wh-coral transition-colors whitespace-nowrap shrink-0"
-        >
-          <span>{t('sectionViewAll')}</span>
-          <ArrowRight className="w-4 h-4" />
-        </Link>
+export function HomeClient(){
+ const {t,locale,publishedProperties,recentlyViewed,hydrated,appMode,connectedError}=useApp();
+ const copy=COPY[locale];
+ const [showAll,setShowAll]=useState(false);
+ const editorialCities=['Djerba','Tunis','Monastir','Sidi Bou Said'];
+ const otherDestinations=TUNISIA_DESTINATIONS.filter(d=>!editorialCities.includes(d.city));
+ const featured=useMemo(()=>[...publishedProperties].sort((a,b)=>Number(b.selected)-Number(a.selected)).slice(0,6),[publishedProperties]);
+ const recent=useMemo(()=>recentlyViewed.map(id=>publishedProperties.find(p=>p.id===id)).filter((p):p is Property=>Boolean(p)).slice(0,3),[recentlyViewed,publishedProperties]);
+ const moods=[{label:copy.coast,href:'/search?category=beachfront',icon:Waves},{label:copy.nature,href:'/search?experience=nature',icon:Mountain},{label:copy.family,href:'/search?adults=2&children=2',icon:Home},{label:copy.city,href:'/search?category=apartment',icon:MapPin}];
+ return <div className="bg-wh-white">
+  <section className="bg-wh-cream">
+   <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pt-8 lg:pt-12 pb-8 lg:pb-12">
+    <div className="grid lg:grid-cols-[1fr_1.12fr] gap-6 lg:gap-12 items-center">
+     <div className="py-6 lg:py-12 min-w-0">
+      <span className="wh-kicker text-wh-coral flex items-center gap-2"><span className="w-6 h-px bg-wh-coral"/> {copy.kicker}</span>
+      <h1 className="wh-editorial-heading text-[clamp(3.25rem,7.2vw,7rem)] mt-5 max-w-[10ch] text-wh-navy">{copy.headline}</h1>
+      <p className="mt-5 max-w-md text-base lg:text-lg text-wh-muted leading-relaxed">{copy.sub}</p>
+      <Link href="#discover" className="mt-7 inline-flex items-center gap-3 text-sm font-bold text-wh-navy underline underline-offset-8 decoration-wh-coral">{copy.guide}<ArrowRight className="w-4 h-4 rtl:rotate-180"/></Link>
+     </div>
+     <div className="relative rounded-[1.75rem] overflow-hidden border border-wh-border bg-wh-navy">
+      <StayImage src={TUNISIA_EDITORIAL.Djerba.src} alt={TUNISIA_EDITORIAL.Djerba.alt} category="beachfront" priority aspectClass="aspect-[16/10] lg:aspect-[5/4]" sizes="(max-width:1023px) 100vw, 55vw"/>
+      <div className="absolute bottom-3 start-3 end-3 flex items-center justify-between gap-2 rounded-xl bg-wh-white/95 p-3 sm:p-4 text-wh-navy">
+       <div><p className="wh-kicker text-wh-coral">Tunisia / 01</p><p className="font-semibold text-lg">Djerba</p></div>
+       <Link href="/search?destination=Djerba" aria-label={t('destinationExplore')+' Djerba'} className="rounded-full bg-wh-navy text-wh-white w-11 h-11 flex items-center justify-center"><ArrowUpRight className="w-5 h-5 rtl:-scale-x-100"/></Link>
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8">
-        {items.slice(0, 4).map((prop, idx) => (
-          <PropertyCard
-            key={prop.id}
-            property={prop}
-            priority={priorityFirstRow && idx === 0}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-export function HomeClient() {
-  const { t, publishedProperties, recentlyViewed, hydrated, appMode, connectedError } = useApp();
-  const destinationPhotos = useMemo(()=>new Map(publishedProperties.filter(p=>!p.isDemo && p.images.length>0).map(p=>[p.city,p])),[publishedProperties]);
-
-  const [showAllDestinations,setShowAllDestinations]=React.useState(false);
-  const featuredDestinations=useMemo(()=>[...TUNISIA_DESTINATIONS].sort((a,b)=>Number(Boolean(TUNISIA_EDITORIAL[b.city]))-Number(Boolean(TUNISIA_EDITORIAL[a.city]))),[]);
-  const recentlyViewedProps = useMemo(() => {
-    if (recentlyViewed.length === 0) return [];
-    const byId = new Map(publishedProperties.map((p) => [p.id, p]));
-    return recentlyViewed
-      .map((id) => byId.get(id))
-      .filter((p): p is Property => Boolean(p))
-      .slice(0, 4);
-  }, [publishedProperties, recentlyViewed]);
-
-  const exceptional = useMemo(
-    () => publishedProperties.filter((p) => p.selected).slice(0, 4),
-    [publishedProperties]
-  );
-
-  const weekend = useMemo(
-    () =>
-      publishedProperties
-        .filter((p) => convertMinorUnits(p.baseNightlyMinor,p.currencyCode,'USD') <= 19500 && !p.selected)
-        .slice(0, 4),
-    [publishedProperties]
-  );
-
-  const romantic = useMemo(
-    () =>
-      publishedProperties
-        .filter((p) => p.experienceTags.includes('romantic'))
-        .slice(0, 4),
-    [publishedProperties]
-  );
-
-  const nature = useMemo(
-    () =>
-      publishedProperties
-        .filter((p) => p.experienceTags.includes('nature'))
-        .slice(0, 4),
-    [publishedProperties]
-  );
-
-  const beachfront = useMemo(
-    () =>
-      publishedProperties
-        .filter((p) => p.category === 'beachfront' || p.experienceTags.includes('beach'))
-        .slice(0, 4),
-    [publishedProperties]
-  );
-
-  const remoteWork = useMemo(
-    () =>
-      publishedProperties
-        .filter((p) => p.experienceTags.includes('remote_work') && (p.wifiMbps ?? 0) >= 90)
-        .slice(0, 4),
-    [publishedProperties]
-  );
-
-  const lastMinute = useMemo(
-    () => publishedProperties.filter((p) => activeOfferDiscount(p) > 0).slice(0, 4),
-    [publishedProperties]
-  );
-
-  return (
-    <div className="bg-wh-white">
-      {/* Full-width Hero */}
-      <section className="relative w-full min-h-[520px] lg:min-h-[580px] flex items-center">
-        <div className="absolute inset-0 overflow-hidden bg-wh-navy">
-          <Image
-            src="/images/stays/hero-villa.jpg"
-            alt="Sunlit Mediterranean cliffside villa overlooking turquoise sea"
-            fill
-            priority
-            sizes="100vw"
-            referrerPolicy="no-referrer"
-            className="object-cover object-center"
-          />
-          <div
-            className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/40 to-black/25"
-            aria-hidden="true"
-          />
-        </div>
-
-        <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-14 lg:py-20 space-y-8">
-          <div className="max-w-2xl space-y-3">
-            <h1 className="font-serif-display text-4xl sm:text-5xl lg:text-6xl font-bold text-wh-white leading-[1.08] tracking-tight [text-wrap:balance]">
-              {t('heroHeadline')}
-            </h1>
-            <p className="text-base sm:text-lg text-wh-white/90 leading-relaxed max-w-xl">
-              {t('heroSubtitle')}
-            </p>
-          </div>
-
-          <SearchBar variant="hero" />
-
-          <div className="pt-1">
-            <Link
-              href="/search"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-wh-white text-wh-navy text-sm font-semibold hover:bg-wh-cream transition-colors"
-            >
-              <span>{t('heroCta')}</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {hydrated && appMode==='connected' && connectedError && <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8"><div role="alert" className="rounded-xl border border-wh-border p-5 space-y-3"><p className="font-semibold">{t('catalogUnavailable')}</p><Link href="/search" className="text-sm font-semibold underline">{t('searchButton')}</Link></div></section>}
-      {hydrated && appMode==='connected' && !connectedError && !publishedProperties.length && <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8"><div className="rounded-2xl border border-wh-border bg-wh-cream p-6 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between"><div><h2 className="font-serif-display text-2xl font-semibold">{t('localBetaTitle')}</h2><p className="text-sm text-wh-muted mt-1">{t('localBetaBody')}</p></div><Link href="/host" className="rounded-full bg-wh-navy text-white px-5 py-3 text-sm font-semibold shrink-0">{t('becomeHostCta')}</Link></div></section>}
-      {/* Category tiles */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-12 pb-6">
-        <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold text-wh-navy mb-5">
-          {t('sectionCategoriesTitle')}
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-          {PROPERTY_CATEGORIES.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/search?category=${cat.id}`}
-              className="flex flex-col items-start gap-2.5 p-4 rounded-xl border border-wh-border bg-wh-white hover:bg-wh-cream hover:border-wh-navy/30 transition-colors"
-            >
-              <CategoryIcon category={cat.id} />
-              <span className="text-sm font-medium text-wh-navy leading-snug">
-                {t(cat.labelKey as never)}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Local trip shortcuts */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4"><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{([{key:'familyTrip',href:'/search?adults=2&children=2',icon:Home},{key:'summerTrip',href:'/search?category=beachfront',icon:Waves},{key:'returnHomeTrip',href:'/search?experience=remote_work',icon:Compass}] as const).map(item=><Link key={item.key} href={item.href} className="rounded-xl border border-wh-border px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-wh-cream"><item.icon className="w-5 h-5 shrink-0"/>{t(item.key)}<ArrowRight className="w-4 h-4 ms-auto"/></Link>)}</div></section>
-      {/* Experience discovery chips */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 border-b border-wh-border">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-wh-muted mb-3">
-          {t('sectionExperiencesTitle')}
-        </h2>
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {EXPERIENCE_TAGS.map((tag) => (
-            <Link
-              key={tag.id}
-              href={`/search?experience=${tag.id}`}
-              className="px-4 py-2 rounded-full bg-wh-cream hover:bg-wh-navy hover:text-wh-white text-xs font-medium text-wh-navy border border-wh-border transition-colors whitespace-nowrap shrink-0"
-            >
-              {t(tag.labelKey as never)}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Recently viewed stays */}
-      {recentlyViewedProps.length > 0 && (
-        <StayRowSection
-          title={t('sectionRecentlyViewedTitle')}
-          href="/search"
-          items={recentlyViewedProps}
-        />
-      )}
-
-      {/* Exceptional stays */}
-      <StayRowSection
-        title={t('sectionExceptionalTitle')}
-        subtitle={t('sectionExceptionalSub')}
-        href="/select"
-        items={exceptional}
-        priorityFirstRow
-      />
-
-      {/* Popular destinations */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10 border-t border-wh-border">
-        <div className="flex items-end justify-between gap-4 mb-6">
-          <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-wh-navy tracking-tight">
-            {t('sectionDestinationsTitle')}
-          </h2>
-          <Link
-            href="/search"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-wh-navy hover:text-wh-coral transition-colors whitespace-nowrap"
-          >
-            <span>{t('sectionViewAll')}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          {(showAllDestinations?featuredDestinations:featuredDestinations.slice(0,8)).map((dest) => (
-            <Link
-              key={dest.city}
-              href={`/search?destination=${encodeURIComponent(dest.city)}`}
-              className="group block"
-            >
-              <div className="rounded-2xl overflow-hidden bg-wh-cream border border-wh-border aspect-[4/3]">
-                {TUNISIA_EDITORIAL[dest.city] ? <StayImage src={TUNISIA_EDITORIAL[dest.city].src} alt={TUNISIA_EDITORIAL[dest.city].alt} category="beachfront" aspectClass="aspect-[4/3]"/> : destinationPhotos.get(dest.city) ? <StayImage src={destinationPhotos.get(dest.city)!.images[0]} alt={destinationPhotos.get(dest.city)!.title} category={destinationPhotos.get(dest.city)!.category} aspectClass="aspect-[4/3]"/> :
-                  <div className="h-full flex flex-col items-center justify-center gap-2 text-wh-navy group-hover:bg-wh-navy group-hover:text-white transition-colors"><Compass className="w-8 h-8" strokeWidth={1.5} aria-hidden="true"/><span className="text-xs">{t('destinationExplore')}</span></div>}
-              </div>
-              <div className="pt-2.5">
-                <div className="font-serif-display text-lg font-semibold text-wh-navy leading-tight">
-                  {dest.city}
-                </div>
-                <div className="text-xs text-wh-muted">{dest.region} · Tunisia</div>
-                {TUNISIA_EDITORIAL[dest.city]&&<div className="text-[10px] text-wh-muted">Destination photo · {TUNISIA_EDITORIAL[dest.city].credit} · {TUNISIA_EDITORIAL[dest.city].license}</div>}
-              </div>
-            </Link>
-          ))}
-        </div>
-        <button type="button" aria-expanded={showAllDestinations} onClick={()=>setShowAllDestinations(v=>!v)} className="mt-6 rounded-full border border-wh-border px-5 py-2.5 text-sm font-semibold hover:bg-wh-cream">{t(showAllDestinations?'fewerDestinations':'moreDestinations')}</button>
-        <details className="mt-4 text-xs text-wh-muted"><summary className="cursor-pointer">{t('photoCredits')}</summary><p className="mt-2">Editorial photography: {Object.entries(TUNISIA_EDITORIAL).map(([city,photo],i)=><React.Fragment key={city}>{i>0?' · ':''}<a href={photo.source} className="underline" target="_blank" rel="noreferrer">{city} — {photo.credit}</a> (<a href={photo.licenseUrl} target="_blank" rel="noreferrer" className="underline">{photo.license}</a>)</React.Fragment>)}. Destination photos are not accommodation photos.</p></details>
-      </section>
-
-      {/* Weekend escapes */}
-      <StayRowSection
-        title={t('sectionWeekendTitle')}
-        href="/search?sort=price_asc"
-        items={weekend}
-      />
-
-      {/* Romantic retreats */}
-      <StayRowSection
-        title={t('sectionRomanticTitle')}
-        href="/search?experience=romantic"
-        items={romantic}
-      />
-
-      {/* Nature escapes */}
-      <StayRowSection
-        title={t('sectionNatureTitle')}
-        href="/search?experience=nature"
-        items={nature}
-      />
-
-      {/* Beachfront */}
-      <StayRowSection
-        title={t('sectionBeachfrontTitle')}
-        href="/search?category=beachfront"
-        items={beachfront}
-      />
-
-      {/* Remote working stays */}
-      <StayRowSection
-        title={t('sectionRemoteWorkTitle')}
-        href="/search?experience=remote_work"
-        items={remoteWork}
-      />
-
-      {/* Last-minute escapes (only real configured offers) */}
-      <StayRowSection
-        title={t('sectionLastMinuteTitle')}
-        href="/search?experience=last_minute"
-        items={lastMinute}
-      />
-
-      {/* Become a WonderHost block */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-12">
-        <div className="rounded-2xl bg-wh-cream border border-wh-border overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-center space-y-4">
-            <span className="text-xs font-semibold tracking-wider text-wh-coral uppercase">
-              {t('becomeHostEyebrow')}
-            </span>
-            <h2 className="font-serif-display text-3xl sm:text-4xl font-bold text-wh-navy [text-wrap:balance]">
-              {t('becomeHostTitle')}
-            </h2>
-            <p className="text-sm sm:text-base text-wh-muted max-w-xl leading-relaxed">
-              {t('becomeHostBody')}
-            </p>
-            <div className="pt-2">
-              <Link
-                href="/host"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-wh-navy hover:bg-wh-navy/90 text-wh-white text-sm font-semibold transition-colors"
-              >
-                <span>{t('becomeHostCta')}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-          <div className="lg:col-span-5 min-h-[260px]">
-            <StayImage
-              src="/images/stays/riad.jpg"
-              alt="Illustrative accommodation courtyard"
-              category="guesthouse"
-              aspectClass="aspect-[4/3] lg:h-full lg:aspect-auto"
-            />
-          </div>
-        </div>
-      </section>
+     </div>
     </div>
-  );
+    <div className="mt-7 lg:mt-9 relative z-10 rounded-2xl border border-wh-border bg-wh-white p-3 sm:p-5">
+     <p className="wh-kicker text-wh-muted mb-3 px-2">{copy.explore}</p>
+     <SearchBar variant="hero"/>
+    </div>
+   </div>
+  </section>
+  <section id="discover" className="scroll-mt-28 max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-12 lg:py-20">
+   <div className="flex flex-wrap items-end justify-between gap-4 mb-7"><div><span className="wh-kicker text-wh-coral">01 / {t('sectionDestinationsTitle')}</span><h2 className="wh-editorial-heading text-4xl lg:text-6xl mt-3">{copy.guide}</h2><p className="mt-2 text-sm text-wh-muted">{copy.guideSub}</p></div><Link href="/search" className="text-sm font-semibold flex items-center gap-2 underline underline-offset-4">{copy.all}<ArrowUpRight className="w-4 h-4"/></Link></div>
+   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+    {editorialCities.map((city,index)=>{const photo=TUNISIA_EDITORIAL[city];return <Link key={city} href={'/search?destination='+encodeURIComponent(city)} className="group min-w-0 block border border-wh-border rounded-2xl p-2 hover:border-wh-navy transition-colors"><div className="rounded-xl overflow-hidden"><StayImage src={photo.src} alt={photo.alt} category="unique_stay" aspectClass="aspect-[3/4]" sizes="(max-width:1023px) 50vw, 25vw"/></div><div className="flex items-center justify-between gap-1 p-2 pt-3"><div className="min-w-0"><span className="text-[10px] text-wh-muted tabular-nums">0{index+1} / TN</span><h3 className="font-semibold text-sm sm:text-lg truncate">{city}</h3></div><ArrowUpRight className="w-4 h-4 shrink-0 text-wh-coral"/></div></Link>;})}
+   </div>
+   <button type="button" aria-expanded={showAll} onClick={()=>setShowAll(v=>!v)} className="mt-6 rounded-xl border border-wh-border px-5 py-3 font-bold text-sm hover:bg-wh-cream">{t(showAll?'fewerDestinations':'moreDestinations')}</button>
+   {showAll&&<div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">{otherDestinations.map(d=><Link key={d.city} href={'/search?destination='+encodeURIComponent(d.city)} className="flex justify-between items-center gap-2 p-3 rounded-xl bg-wh-cream text-sm font-semibold"><span>{d.city}</span><ArrowUpRight className="w-4 h-4 shrink-0"/></Link>)}</div>}
+   <details className="mt-4 text-xs text-wh-muted"><summary className="cursor-pointer">{t('photoCredits')}</summary><p className="mt-2">{copy.editorial} {Object.entries(TUNISIA_EDITORIAL).map(([city,p])=><span key={city} className="me-2"><a href={p.source} target="_blank" rel="noreferrer" className="underline">{city} · {p.credit}</a> (<a href={p.licenseUrl} target="_blank" rel="noreferrer" className="underline">{p.license}</a>)</span>)}</p></details>
+  </section>
+  <section className="bg-wh-navy text-wh-white"><div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-12 lg:py-16"><p className="wh-kicker text-[#E4A47B]">02 / {t('sectionExperiencesTitle')}</p><h2 className="wh-editorial-heading text-4xl lg:text-6xl mt-3">{copy.moods}</h2><p className="mt-2 text-white/80 text-sm">{copy.moodSub}</p><div className="mt-7 grid grid-cols-2 lg:grid-cols-4 gap-3">{moods.map(m=><Link href={m.href} key={m.href} className="min-w-0 border border-white/25 rounded-2xl p-4 sm:p-6 hover:bg-white/10 flex flex-col gap-7"><m.icon className="w-7 h-7 text-[#E4A47B]" strokeWidth={1.5}/><div className="flex justify-between gap-2 items-end"><span className="font-semibold text-base sm:text-xl">{m.label}</span><ArrowUpRight className="w-4 h-4 shrink-0"/></div></Link>)}</div></div></section>
+  <section className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-12 lg:py-16">
+   <div className="flex flex-wrap items-end justify-between gap-3 mb-7"><div><span className="wh-kicker text-wh-coral">03 / {t('navExplore')}</span><h2 className="wh-editorial-heading text-4xl lg:text-6xl mt-3">{copy.stays}</h2></div><Link href="/search" className="text-sm font-semibold underline underline-offset-4">{copy.all}</Link></div>
+   {!hydrated?<p role="status" className="text-sm text-wh-muted py-8">{t('navExplore')}…</p>:connectedError&&appMode==='connected'?<div role="alert" className="border border-wh-border rounded-2xl p-5"><p>{t('catalogUnavailable')}</p><Link href="/search" className="underline text-sm">{t('searchButton')}</Link></div>:featured.length>0?<div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{featured.map(p=><PropertyCard key={p.id} property={p}/>)}</div>:<div className="rounded-2xl bg-wh-cream p-7 sm:p-10 flex flex-wrap items-center justify-between gap-5"><div className="max-w-xl"><Compass className="w-8 h-8 text-wh-coral mb-3"/><h3 className="text-2xl font-semibold">{t('localBetaTitle')}</h3><p className="mt-2 text-sm text-wh-muted">{t('localBetaBody')}</p></div><Link href="/host" className="rounded-xl bg-wh-navy text-white px-5 py-3 font-semibold text-sm">{t('becomeHostCta')}</Link></div>}
+   <div className="mt-7 flex gap-2 flex-wrap">{PROPERTY_CATEGORIES.map(c=><Link key={c.id} href={'/search?category='+c.id} className="border border-wh-border px-3 py-2 rounded-lg text-xs font-semibold hover:bg-wh-cream">{t(c.labelKey as never)}</Link>)}</div>
+   <div className="mt-3 flex flex-wrap gap-2">{EXPERIENCE_TAGS.map(tag=><Link key={tag.id} href={'/search?experience='+tag.id} className="text-xs text-wh-muted px-3 py-2 hover:underline">{t(tag.labelKey as never)}</Link>)}</div>
+  </section>
+  {recent.length>0&&<section className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pb-12"><h2 className="text-2xl font-semibold mb-5">{copy.recent}</h2><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{recent.map(p=><PropertyCard key={p.id} property={p}/>)}</div></section>}
+  <section className="bg-wh-cream"><div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-12 lg:py-16"><h2 className="wh-editorial-heading text-4xl lg:text-6xl">{copy.trust}</h2><div className="grid md:grid-cols-3 gap-4 mt-8">{[{icon:CalendarDays,title:copy.request,body:copy.requestSub},{icon:Wallet,title:copy.price,body:copy.priceSub},{icon:MessageCircle,title:copy.talk,body:copy.talkSub}].map(v=><div key={v.title} className="border-t border-wh-border pt-5"><v.icon className="w-6 h-6 text-wh-coral mb-3"/><h3 className="font-semibold text-lg">{v.title}</h3><p className="text-sm text-wh-muted mt-2 max-w-sm">{v.body}</p></div>)}</div></div></section>
+  <section className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pt-12 lg:pt-16"><div className="rounded-[1.75rem] border border-wh-border p-7 sm:p-12 grid md:grid-cols-2 gap-7 items-center"><div><span className="wh-kicker text-wh-coral">{t('becomeHostEyebrow')}</span><h2 className="wh-editorial-heading text-4xl lg:text-6xl mt-3">{copy.host}</h2></div><div><p className="text-wh-muted leading-relaxed">{copy.hostSub}</p><Link href="/host" className="mt-5 inline-flex gap-3 items-center rounded-xl bg-wh-navy text-white px-5 py-3 font-semibold text-sm">{t('becomeHostCta')}<ArrowUpRight className="w-4 h-4"/></Link></div></div></section>
+ </div>;
 }

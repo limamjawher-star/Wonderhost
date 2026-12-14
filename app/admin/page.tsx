@@ -227,7 +227,7 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 min-h-[75vh]">
+    <div className="wh-workspace max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 min-h-[75vh]">
       <div className="rounded-xl bg-wh-cream border border-wh-border px-4 py-3 flex items-start gap-2.5 text-xs text-wh-navy mb-6">
         <Info className="w-4 h-4 text-wh-coral shrink-0 mt-0.5" />
         <span>
@@ -237,7 +237,7 @@ export default function AdminDashboardPage() {
         </span>
       </div>
 
-      <div className="pb-6 border-b border-wh-border">
+      <div className="wh-workspace-heading">
         <div className="text-xs font-semibold uppercase tracking-widest text-wh-coral">
           Moderation &amp; Platform Configuration
         </div>
@@ -250,7 +250,7 @@ export default function AdminDashboardPage() {
         <aside className="lg:col-span-3">
           <nav
             aria-label="Admin sections"
-            className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-2"
+            className="wh-workspace-nav flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar"
           >
             {navItems.map((item) => {
               const Icon = item.icon;

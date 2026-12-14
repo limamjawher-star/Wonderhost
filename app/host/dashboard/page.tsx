@@ -345,9 +345,9 @@ export default function HostDashboardPage() {
     platformSettings.plans[0];
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 min-h-[75vh]">
+    <div className="wh-workspace max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 min-h-[75vh]">
       {/* Top Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-wh-border">
+      <div className="wh-workspace-heading flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="text-xs font-semibold uppercase tracking-widest text-wh-coral">
             Host Workspace
@@ -399,7 +399,7 @@ export default function HostDashboardPage() {
         <aside className="lg:col-span-3">
           <nav
             aria-label="Host dashboard sections"
-            className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-2"
+            className="wh-workspace-nav flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar"
           >
             {navItems.map((item) => {
               const Icon = item.icon;

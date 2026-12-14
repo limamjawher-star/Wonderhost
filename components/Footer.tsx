@@ -15,7 +15,7 @@ export function Footer() {
   const currencyOptions = enabledCurrencies.length > 0 ? enabledCurrencies : CURRENCY_LIST;
 
   return (
-    <footer className="bg-wh-cream border-t border-wh-border mt-16 pb-20 md:pb-8">
+    <footer className="bg-wh-cream border-t-4 border-wh-navy mt-16 pb-20 md:pb-8">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
           {/* Brand summary */}
@@ -24,7 +24,7 @@ export function Footer() {
               <WonderHostLogo />
             </Link>
             <p className="text-sm text-wh-muted max-w-sm leading-relaxed">
-              {t('brandTagline')} {t('heroSubtitle')}
+              {t('brandTagline')}
             </p>
             <p className="text-xs text-wh-muted border-t border-wh-border pt-3 max-w-sm">
               {t(appMode==='connected'?'connectedPilotFooter':'demoBannerFooter')}
@@ -138,7 +138,7 @@ export function Footer() {
 
         <div className="mt-12 pt-6 border-t border-wh-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-wh-muted">
           <div>
-            © {new Date().getFullYear()} WonderHost. {t(appMode==='connected'?'connectedPilotFooter':'demoBannerFooter')}
+            © {new Date().getFullYear()} WonderHost · Tunisia
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

@@ -1,0 +1,7 @@
+# WonderHost / Tunisia, a little closer
+
+Original visual direction: deep Mediterranean teal, terracotta, warm sand, clean lowercase custom wordmark and arch/horizon/sun mark. New destination-first editorial split hero, standalone search station, four portrait destination cards, compact mood-driven discovery, consolidated live stays, factual pilot trust section and host invitation. English/French/Arabic homepage copy. No fabricated accommodation inventory, no verified-host claims. Existing licensed editorial photography reused; production image rendering still needs verification. Superhost's site could not be accessed for direct comparison; the change is based on the existing WonderHost source and independent design decisions.
+
+Shared tokens, logo, header/footer, search bar, listing cards, property gallery, booking panel, host/admin workspace and account shell updated. Mobile search now includes infant counts (max four, consistent with trip-selection parser). Existing search parameters, role guards, prices, booking RPCs, calendar integration, request-only restriction and legal disclosures remain unchanged. No database migrations or paid services.
+
+Next: actual desktop/mobile visual review of deployed revision, further page-specific workspace and booking refinements, accessible localization of remaining legacy strings, external operational activation. Do not represent this source change as a complete visual or functional certification until tests pass.

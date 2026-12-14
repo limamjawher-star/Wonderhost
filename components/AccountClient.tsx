@@ -251,7 +251,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
   };
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-10 min-h-[70vh]">
+    <div className="wh-workspace max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-10 min-h-[70vh]">
       {/* Mode-aware Auth Banner */}
       <div className="rounded-xl bg-wh-cream border border-wh-border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
         <div className="flex items-center gap-2.5 text-xs text-wh-navy">

@@ -102,8 +102,8 @@ export function SearchBar({
       {/* Desktop full pill search bar */}
       <form
         onSubmit={submitSearch}
-        className={`hidden md:flex items-center bg-wh-white border border-wh-border rounded-full shadow-sm w-full max-w-[960px] mx-auto ${
-          variant === 'hero' ? 'shadow-lg' : ''
+        className={`hidden lg:flex items-center bg-wh-white border border-wh-border rounded-xl w-full max-w-[1160px] mx-auto ${
+          variant === 'hero' ? 'bg-wh-cream/30' : ''
         }`}
       >
         {/* Destination */}
@@ -323,7 +323,7 @@ export function SearchBar({
                   <button
                     type="button"
                     aria-label="Increase infants"
-                    onClick={() => setInfants((i) => Math.min(5, i + 1))}
+                    onClick={() => setInfants((i) => Math.min(4, i + 1))}
                     className="w-8 h-8 rounded-full border border-wh-border flex items-center justify-center"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -338,7 +338,7 @@ export function SearchBar({
         <div className="pe-2 py-2 shrink-0">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Search className="w-4 h-4" />
             <span>{t('searchButton')}</span>
@@ -347,11 +347,11 @@ export function SearchBar({
       </form>
 
       {/* Mobile trigger pill */}
-      <div className="md:hidden w-full">
+      <div className="lg:hidden w-full">
         <button
           type="button"
           onClick={() => setMobileModalOpen(true)}
-          className="w-full flex items-center gap-3 bg-wh-white border border-wh-border rounded-full px-4 py-3 shadow-sm text-start"
+          className="w-full flex items-center gap-3 bg-wh-white border border-wh-border rounded-xl px-4 py-3 text-start"
         >
           <span className="w-9 h-9 rounded-full bg-wh-coral text-wh-white flex items-center justify-center shrink-0">
             <Search className="w-4 h-4" />
@@ -489,6 +489,14 @@ export function SearchBar({
                   >
                     <Plus className="w-4 h-4" />
                   </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-wh-navy">{t('infantsLabel')}</span>
+                <div className="flex items-center gap-3">
+                  <button type="button" onClick={()=>setInfants(i=>Math.max(0,i-1))} className="w-11 h-11 rounded-xl border border-wh-border" aria-label="Decrease infants"><Minus className="w-4 h-4 mx-auto"/></button>
+                  <span className="tabular-nums text-sm font-semibold">{infants}</span>
+                  <button type="button" onClick={()=>setInfants(i=>Math.min(4,i+1))} className="w-11 h-11 rounded-xl border border-wh-border" aria-label="Increase infants"><Plus className="w-4 h-4 mx-auto"/></button>
                 </div>
               </div>
             </div>

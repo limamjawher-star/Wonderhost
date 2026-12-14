@@ -103,7 +103,7 @@ export function Header() {
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full bg-wh-white transition-shadow duration-200 border-b border-wh-border/70 ${
+      className={`sticky top-0 z-40 w-full bg-wh-white/95 backdrop-blur-xl transition-shadow duration-200 border-b border-wh-border ${
         scrolled ? 'shadow-sm' : ''
       }`}
     >
@@ -115,7 +115,7 @@ export function Header() {
 
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 md:h-[72px] flex items-center justify-between gap-4">
         {/* Zone 1: Brand + subtle primary nav */}
-        <div className="flex items-center gap-6 lg:gap-8 shrink-0">
+        <div className="flex items-center gap-6 lg:gap-10 shrink-0">
           <Link
             href="/"
             aria-label="WonderHost home"
@@ -126,7 +126,7 @@ export function Header() {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-5 text-sm font-medium text-wh-navy"
+            className="hidden lg:flex items-center gap-6 text-sm font-semibold text-wh-navy"
           >
             <Link
               href="/search"
@@ -448,7 +448,7 @@ export function Header() {
           <Link
             href="/search"
             aria-label={t('searchButton')}
-            className="w-10 h-10 rounded-full border border-wh-border flex items-center justify-center text-wh-navy"
+            className="w-11 h-11 rounded-xl border border-wh-border flex items-center justify-center text-wh-navy"
           >
             <Search className="w-4 h-4" />
           </Link>
@@ -457,7 +457,7 @@ export function Header() {
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
-            className="w-10 h-10 rounded-full border border-wh-border flex items-center justify-center text-wh-navy"
+            className="w-11 h-11 rounded-xl border border-wh-border flex items-center justify-center text-wh-navy"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>

@@ -58,9 +58,9 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
     property.bedrooms === 1 ? t('bedroomSingular') : t('bedroomPlural');
 
   return (
-    <article className="group flex flex-col">
+    <article className="wh-stay-card group flex flex-col p-2">
       <div
-        className="relative rounded-2xl overflow-hidden bg-wh-cream"
+        className="relative rounded-xl overflow-hidden bg-wh-cream"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
@@ -134,9 +134,9 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
       </div>
 
       {/* Editorial unboxed metadata matching reference screenshots */}
-      <Link href={stayHref(property.slug,trip)} className="pt-3 block space-y-1 focus-visible:outline-2 focus-visible:outline-wh-navy rounded-sm">
+      <Link href={stayHref(property.slug,trip)} className="px-3 pt-4 pb-3 block space-y-1.5 focus-visible:outline-2 focus-visible:outline-wh-navy rounded-lg">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-serif-display text-[21px] font-semibold text-wh-navy leading-snug truncate">
+          <h3 className="text-base sm:text-lg font-bold text-wh-navy leading-snug line-clamp-2">
             {property.title}
           </h3>
           {property.reviewCount > 0 && (
@@ -159,7 +159,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
           {property.bedrooms} {bedroomWord} · {t('upToGuests', { count: property.maxGuests })}
         </p>
 
-        <div className="pt-1 flex items-baseline gap-2 flex-wrap">
+        <div className="pt-3 mt-2 border-t border-wh-border flex items-baseline gap-2 flex-wrap">
           <p className="text-sm text-wh-navy tabular-nums">
             <span className="text-wh-muted">{t('fromPrice')} </span>
             <span className="font-bold text-[15px]">
@@ -175,7 +175,7 @@ export function PropertyCard({ property, priority = false, comparison, trip }: P
         </div>
         {quote?.ok ? <div className="border-t border-wh-border mt-2 pt-2"><p className="text-sm font-bold text-wh-navy tabular-nums">{nativeMoney(quote.quote.totalMinor,property.currencyCode,locale)}</p><p className="text-xs text-wh-muted">{t('stayTotalEstimate',{count:quote.quote.nights})}</p>{currency!==property.currencyCode&&<p className="text-xs text-wh-muted">≈ {formatPrice(quote.quote.totalMinor,property.currencyCode)} · {t('indicativeFx')}</p>}</div> : quote&&!quote.ok ? <p className="text-xs text-wh-muted">{t('stayTotalUnavailable')}</p> : currency!==property.currencyCode && <p className="text-xs text-wh-muted">≈ {formatPrice(effectiveMinor,property.currencyCode)} · {t('indicativeFx')}</p>}
       </Link>
-      {comparison && <button type="button" aria-pressed={comparison.selected} aria-label={(comparison.selected?comparison.removeLabel:comparison.label)+': '+property.title} disabled={comparison.disabled} onClick={comparison.onToggle} className="mt-2 self-start rounded-full border border-wh-border px-3 py-1.5 text-xs font-medium text-wh-navy aria-pressed:bg-wh-navy aria-pressed:text-wh-white disabled:opacity-40">{comparison.selected?'✓ ':''}{comparison.label}</button>}
+      {comparison && <button type="button" aria-pressed={comparison.selected} aria-label={(comparison.selected?comparison.removeLabel:comparison.label)+': '+property.title} disabled={comparison.disabled} onClick={comparison.onToggle} className="mx-3 mb-3 self-start rounded-lg border border-wh-border px-3 py-1.5 text-xs font-medium text-wh-navy aria-pressed:bg-wh-navy aria-pressed:text-wh-white disabled:opacity-40">{comparison.selected?'✓ ':''}{comparison.label}</button>}
     </article>
   );
 }

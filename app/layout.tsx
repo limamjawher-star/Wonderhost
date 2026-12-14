@@ -10,7 +10,7 @@ import { Footer } from '@/components/Footer';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { ToastRegion } from '@/components/ToastRegion';
 
-export const viewport: Viewport = { themeColor: '#172B4D' };
+export const viewport: Viewport = { themeColor: '#123E3A' };
 
 export const metadata: Metadata = {
   metadataBase: configuredSiteOrigin(),
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'WonderHost', statusBarStyle: 'default' },
   icons: { apple: '/pwa/icon-192.png' },
   title: {
-    default: 'WonderHost — Wonderful stays across Tunisia.',
+    default: 'WonderHost — Tunisia, a little closer.',
     template: '%s | WonderHost',
   },
   description:
@@ -28,14 +28,14 @@ export const metadata: Metadata = {
     follow: false,
   },
   openGraph: {
-    title: 'WonderHost — Wonderful stays across Tunisia.',
+    title: 'WonderHost — Tunisia, a little closer.',
     description:
       'Discover remarkable homes and unforgettable escapes across Tunisia.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'WonderHost — Wonderful stays across Tunisia.',
+    title: 'WonderHost — Tunisia, a little closer.',
     description:
       'Discover remarkable homes and unforgettable escapes across Tunisia.',
   },
