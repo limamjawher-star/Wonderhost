@@ -76,6 +76,7 @@ try{
  assert.equal(check(await host.from('host_profiles').select('id').eq('user_id',accounts.host.id).single()).id,hostRow.id);
  await go(a,'/stays/'+slug);
  await a.getByRole('heading',{name:title,exact:true}).waitFor();
+ await a.getByText(/Internal beta: no payment is collected/).first().waitFor();
  await a.getByRole('button',{name:'Save',exact:true}).click();
  await a.getByRole('button',{name:'Saved',exact:true}).waitFor();
  await go(b,'/favorites');

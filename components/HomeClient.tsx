@@ -100,7 +100,8 @@ function StayRowSection({
 }
 
 export function HomeClient() {
-  const { t, publishedProperties, recentlyViewed } = useApp();
+  const { t, publishedProperties, recentlyViewed, hydrated, appMode } = useApp();
+  const destinationPhotos = useMemo(()=>new Map(publishedProperties.filter(p=>!p.isDemo && p.images.length>0).map(p=>[p.city,p])),[publishedProperties]);
 
   const recentlyViewedProps = useMemo(() => {
     if (recentlyViewed.length === 0) return [];
@@ -205,6 +206,7 @@ export function HomeClient() {
         </div>
       </section>
 
+      {hydrated && appMode==='connected' && !publishedProperties.length && <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8"><div className="rounded-2xl border border-wh-border bg-wh-cream p-6 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between"><div><h2 className="font-serif-display text-2xl font-semibold">{t('localBetaTitle')}</h2><p className="text-sm text-wh-muted mt-1">{t('localBetaBody')}</p></div><Link href="/host" className="rounded-full bg-wh-navy text-white px-5 py-3 text-sm font-semibold shrink-0">{t('becomeHostCta')}</Link></div></section>}
       {/* Category tiles */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-12 pb-6">
         <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold text-wh-navy mb-5">
@@ -226,6 +228,8 @@ export function HomeClient() {
         </div>
       </section>
 
+      {/* Local trip shortcuts */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4"><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{([{key:'familyTrip',href:'/search?adults=2&children=2',icon:Home},{key:'summerTrip',href:'/search?category=beachfront',icon:Waves},{key:'returnHomeTrip',href:'/search?experience=remote_work',icon:Compass}] as const).map(item=><Link key={item.key} href={item.href} className="rounded-xl border border-wh-border px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-wh-cream"><item.icon className="w-5 h-5 shrink-0"/>{t(item.key)}<ArrowRight className="w-4 h-4 ms-auto"/></Link>)}</div></section>
       {/* Experience discovery chips */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-6 border-b border-wh-border">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-wh-muted mb-3">
@@ -284,8 +288,9 @@ export function HomeClient() {
               href={`/search?destination=${encodeURIComponent(dest.city)}`}
               className="group block"
             >
-              <div className="rounded-xl bg-wh-cream border border-wh-border aspect-[4/3] flex items-center justify-center text-wh-navy group-hover:bg-wh-navy group-hover:text-white transition-colors">
-                <Compass className="w-8 h-8" strokeWidth={1.5} aria-hidden="true"/>
+              <div className="rounded-xl overflow-hidden bg-wh-cream border border-wh-border aspect-[4/3]">
+                {destinationPhotos.get(dest.city) ? <StayImage src={destinationPhotos.get(dest.city)!.images[0]} alt={destinationPhotos.get(dest.city)!.title} category={destinationPhotos.get(dest.city)!.category} aspectClass="aspect-[4/3]"/> :
+                  <div className="h-full flex flex-col items-center justify-center gap-2 text-wh-navy group-hover:bg-wh-navy group-hover:text-white transition-colors"><Compass className="w-8 h-8" strokeWidth={1.5} aria-hidden="true"/><span className="text-xs">{t('destinationExplore')}</span></div>}
               </div>
               <div className="pt-2.5">
                 <div className="font-serif-display text-lg font-semibold text-wh-navy leading-tight">

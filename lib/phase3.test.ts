@@ -292,3 +292,13 @@ test('Tunisia market never exposes foreign fixture properties',()=>{
  assert.equal(isTunisiaStay({...local[0],timezone:'Europe/Paris'}),false);
  assert.equal(TUNISIA_DESTINATIONS.length,15);
 });
+
+import { getDestinationSuggestions, filterProperties as filterLocal, DEFAULT_FILTER_STATE as LOCAL_FILTERS } from './filters';
+test('local destination suggestions work without inventory and Arabic aliases match local stays',()=>{
+ const empty=getDestinationSuggestions([], 'جربة');
+ assert.equal(empty[0]?.city,'Djerba');assert.equal(empty[0]?.count,0);
+ const local=marketProperties(SEED_PROPERTIES);
+ assert.ok(filterLocal(local,{...LOCAL_FILTERS,destination:'عين دراهم'}).length>0);
+ assert.ok(filterLocal(local,{...LOCAL_FILTERS,destination:'Aïn Draham'}).length>0);
+ assert.equal(filterLocal(local,{...LOCAL_FILTERS,destination:'Bali'}).length,0);
+});

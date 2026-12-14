@@ -5,6 +5,9 @@ const browser = await chromium.launch({headless:true});
 const base = 'http://127.0.0.1:3000';
 try {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.goto(base+'/search?destination='+encodeURIComponent('عين دراهم'));
+  await page.locator('html[data-wh-ready=true]').waitFor();
+  await page.locator('article a[href^="/stays/"]').first().waitFor();
   await page.goto(base + '/search?destination=Ain%20Draham');
   await page.locator('html[data-wh-ready=true]').waitFor();
   await page.getByRole('button',{name:'Chalets',exact:true}).click();

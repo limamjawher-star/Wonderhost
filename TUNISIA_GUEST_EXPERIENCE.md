@@ -1,0 +1,7 @@
+# Tunisia guest experience increment
+
+PR #15 passed both workflows and merged. This release adds Arabic/French destination aliases, autocomplete even on an empty catalog, Tunisia check-in timezone, local trip shortcuts, governorate suggestions and request-to-book default. Home destination photos are sourced from actual published non-demo listing media, never falsely presented as real geographic photography. A truthful empty connected catalog notice appears before categories. Demo cards explicitly label fictional inventory. Native listing currency is the primary guest price; any selected-currency conversion is clearly indicative and never treated as the authoritative charge. Booking disclosure distinguishes the internal test from real stays and payments.
+
+The three-decimal TND storage migration and native host TND entry remain in PR #14 and require a coordinated schema/app cutover (reconcile with main first). This release deliberately preserves current currency exponent and existing host pricing storage. No new live properties, claims of verified hosts, payments, email or iCal integration. Genuine editorial photos still need downloaded, inspected, licensed files. Wikimedia Commons Beach at Djerba.jpg by Benoît Prieur, CC0, is one verified source page; network download was unavailable. https://commons.wikimedia.org/wiki/File:Beach_at_Djerba.jpg
+
+Added unit/browser checks for Arabic search and no-payment disclosure; existing disposable connected role/storage/booking tests remain enabled. Full hosted real-user verification remains pending.

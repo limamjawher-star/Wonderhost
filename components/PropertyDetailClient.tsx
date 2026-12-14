@@ -26,6 +26,7 @@ import {
 import { AMENITIES } from '@/config/platform';
 import type { Property, Reservation } from '@/data/types';
 import { useApp } from '@/i18n/context';
+import { nativeMoney } from '@/lib/host-report';
 import { getTodayIsoInTimezone, getUnavailableNightsSet } from '@/lib/dates';
 import { calculateStayQuote, getEffectiveNightlyMinor } from '@/lib/pricing';
 import { isReservationEligibleForReview } from '@/lib/reservations';
@@ -65,6 +66,8 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
     blockedDates,
     reservations,
     formatPrice,
+    locale,
+    currency,
     isFavorite,
     toggleFavorite,
     recordPropertyView,
@@ -435,7 +438,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
       <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-wh-border">
         <div className="tabular-nums">
           <span className="text-2xl font-bold text-wh-navy">
-            {formatPrice(effectiveNightly, property.currencyCode)}
+            {nativeMoney(effectiveNightly, property.currencyCode, locale)}
           </span>
           <span className="text-sm text-wh-muted"> {t('perNight')}</span>
         </div>
@@ -466,7 +469,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
             </div>
             <div className="font-bold">
               {t('totalLine')}:{' '}
-              {formatPrice(confirmedReservation.totalMinor, confirmedReservation.currencyCode)}
+              {nativeMoney(confirmedReservation.totalMinor, confirmedReservation.currencyCode, locale)}
             </div>
           </div>
           <div className="flex items-center gap-3 pt-1">
@@ -608,12 +611,12 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
               <div className="flex items-center justify-between text-wh-navy">
                 <span>
                   {t('nightsBreakdown', {
-                    price: formatPrice(quoteResult.quote.nightlyRateMinor, property.currencyCode),
+                    price: nativeMoney(quoteResult.quote.nightlyRateMinor, property.currencyCode, locale),
                     nights: quoteResult.quote.nights,
                   })}
                 </span>
                 <span>
-                  {formatPrice(quoteResult.quote.baseSubtotalMinor, property.currencyCode)}
+                  {nativeMoney(quoteResult.quote.baseSubtotalMinor, property.currencyCode, locale)}
                 </span>
               </div>
               {quoteResult.quote.hasSeasonalRates && (
@@ -625,33 +628,35 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
                 <div className="flex items-center justify-between text-wh-success">
                   <span>{t('offerDiscountLine')}</span>
                   <span>
-                    -{formatPrice(quoteResult.quote.discountMinor, property.currencyCode)}
+                    -{nativeMoney(quoteResult.quote.discountMinor, property.currencyCode, locale)}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between text-wh-navy">
                 <span>{t('cleaningFeeLine')}</span>
                 <span>
-                  {formatPrice(quoteResult.quote.cleaningFeeMinor, property.currencyCode)}
+                  {nativeMoney(quoteResult.quote.cleaningFeeMinor, property.currencyCode, locale)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-wh-navy">
                 <span>{t('taxesLine')}</span>
-                <span>{formatPrice(quoteResult.quote.taxesMinor, property.currencyCode)}</span>
+                <span>{nativeMoney(quoteResult.quote.taxesMinor, property.currencyCode, locale)}</span>
               </div>
               <div className="flex items-center justify-between text-wh-navy">
                 <span>{t('serviceFeeLine')}</span>
                 <span>
-                  {formatPrice(quoteResult.quote.serviceFeeMinor, property.currencyCode)}
+                  {nativeMoney(quoteResult.quote.serviceFeeMinor, property.currencyCode, locale)}
                 </span>
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-wh-border font-bold text-base text-wh-navy">
                 <span>{t('totalLine')}</span>
-                <span>{formatPrice(quoteResult.quote.totalMinor, property.currencyCode)}</span>
+                <span>{nativeMoney(quoteResult.quote.totalMinor, property.currencyCode, locale)}</span>
               </div>
             </div>
           )}
 
+          {quoteResult?.ok && currency!==property.currencyCode && <p className="text-xs text-wh-muted text-end">≈ {formatPrice(quoteResult.quote.totalMinor,property.currencyCode)} · {t('indicativeFx')}</p>}
+          <p className="rounded-xl bg-wh-cream px-3 py-2 text-xs text-wh-muted">{t('bookingBetaNotice')}</p>
           {!user && appMode==='connected' ? <Link href={'/auth/signin?next='+encodeURIComponent(stayHref(property.slug,{checkIn,checkOut,adults,children,infants}))} className="block text-center w-full py-3 rounded-full bg-wh-coral text-wh-white text-sm font-semibold">{t('navSignIn')}</Link> : <button
             type="submit"
             disabled={bookingBusy}
@@ -1206,7 +1211,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-wh-white border-t border-wh-border px-4 py-3 flex items-center justify-between gap-4">
         <div className="tabular-nums">
           <div className="text-base font-bold text-wh-navy">
-            {formatPrice(effectiveNightly, property.currencyCode)}{' '}
+            {nativeMoney(effectiveNightly, property.currencyCode, locale)}{' '}
             <span className="text-xs font-normal text-wh-muted">{t('perNight')}</span>
           </div>
           <div className="text-[11px] text-wh-muted">

@@ -53,7 +53,7 @@ export function SearchBar({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const todayIso = useMemo(() => getTodayIsoInTimezone('UTC'), []);
+  const todayIso = useMemo(() => getTodayIsoInTimezone('Africa/Tunis'), []);
   const suggestions = useMemo(
     () => getDestinationSuggestions(publishedProperties, destination),
     [publishedProperties, destination]
@@ -156,7 +156,7 @@ export function SearchBar({
                     </span>
                   </span>
                   <span className="text-xs text-wh-muted tabular-nums shrink-0">
-                    {item.count}
+                    {item.count > 0 ? item.count : null}
                   </span>
                 </button>
               ))}

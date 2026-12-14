@@ -92,6 +92,14 @@ export interface Dictionary {
   // Homepage
   heroHeadline: string;
   heroSubtitle: string;
+  destinationExplore: string;
+  localBetaTitle: string;
+  localBetaBody: string;
+  familyTrip: string;
+  summerTrip: string;
+  returnHomeTrip: string;
+  indicativeFx: string;
+  bookingBetaNotice: string;
   heroCta: string;
   sectionCategoriesTitle: string;
   sectionExperiencesTitle: string;
@@ -389,6 +397,14 @@ const en: Dictionary = {
   am_step_free: 'Step-free access',
   heroHeadline: 'Discover Tunisia, one stay at a time.',
   heroSubtitle: 'Find villas, apartments and guesthouses across Tunisia, whether you live here or are coming home.',
+  destinationExplore: "Find stays",
+  localBetaTitle: "WonderHost is welcoming local hosts",
+  localBetaBody: "No published stays are available yet in this test. Explore destinations or help build the Tunisian catalog.",
+  familyTrip: "Family holidays",
+  summerTrip: "Coastal stays",
+  returnHomeTrip: "Longer stays and remote work",
+  indicativeFx: "Indicative conversion",
+  bookingBetaNotice: "Internal beta: no payment is collected and a test request does not authorize a real stay. If arriving from abroad, share your expected arrival time with the host.",
   heroCta: 'Explore all stays',
   sectionCategoriesTitle: 'Browse by stay type',
   sectionExperiencesTitle: 'Curated by experience',
@@ -677,6 +693,14 @@ const fr: Dictionary = {
   am_step_free: 'Accès de plain-pied',
   heroHeadline: 'Redécouvrez la Tunisie, un séjour à la fois.',
   heroSubtitle: 'Trouvez des villas, appartements et maisons d’hôtes en Tunisie, que vous y viviez ou que vous rentriez au pays.',
+  destinationExplore: "Explorer",
+  localBetaTitle: "WonderHost accueille les hôtes tunisiens",
+  localBetaBody: "Aucun logement publié pour le moment dans ce test. Explorez les destinations ou proposez votre hébergement.",
+  familyTrip: "Vacances en famille",
+  summerTrip: "Séjours en bord de mer",
+  returnHomeTrip: "Longs séjours et télétravail",
+  indicativeFx: "Conversion indicative",
+  bookingBetaNotice: "Bêta interne : aucun paiement et aucun séjour réel ne sont autorisés par une demande de test. Si vous arrivez de l’étranger, indiquez votre heure d’arrivée à l’hôte.",
   heroCta: 'Explorer les logements',
   sectionCategoriesTitle: 'Explorer par type de séjour',
   sectionExperiencesTitle: 'Selon vos envies',
@@ -965,6 +989,14 @@ const ar: Dictionary = {
   am_step_free: 'دخول بدون عتبات',
   heroHeadline: 'اكتشف تونس من جديد، إقامة بعد إقامة.',
   heroSubtitle: 'اكتشف الفيلات والشقق ودور الضيافة في تونس، سواء كنت تعيش فيها أو تعود إليها من الخارج.',
+  destinationExplore: "استكشف",
+  localBetaTitle: "ووندرهوست يرحب بالمضيفين في تونس",
+  localBetaBody: "لا توجد إقامات منشورة في هذا الاختبار حالياً. استكشف الوجهات أو أضف مكان إقامتك.",
+  familyTrip: "عطلات عائلية",
+  summerTrip: "إقامات ساحلية",
+  returnHomeTrip: "إقامات طويلة والعمل عن بُعد",
+  indicativeFx: "تحويل تقريبي",
+  bookingBetaNotice: "اختبار داخلي: لا يتم تحصيل أي مبلغ ولا يسمح طلب الاختبار بإقامة فعلية. إذا كنت قادماً من الخارج، أخبر المضيف بوقت وصولك المتوقع.",
   heroCta: 'استكشف جميع الإقامات',
   sectionCategoriesTitle: 'تصفح حسب نوع الإقامة',
   sectionExperiencesTitle: 'حسب التجربة',
