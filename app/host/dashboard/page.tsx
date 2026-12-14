@@ -38,6 +38,7 @@ import type {
 } from '@/data/types';
 import { useApp } from '@/i18n/context';
 import { eachNight, getTodayIsoInTimezone } from '@/lib/dates';
+import { CalendarSubscription } from '@/components/CalendarSubscription';
 import { CalendarImport } from '@/components/CalendarImport';
 import { mayTransitionLocalReservation } from '@/lib/local-access';
 import { listingSubmissionError } from '@/lib/schemas';
@@ -747,7 +748,8 @@ export default function HostDashboardPage() {
               </div>
 
               {appMode==='connected' && <div className="rounded-xl border border-wh-border p-4 space-y-2"><a href={'/api/calendar/export?propertyId='+encodeURIComponent(activeCalProp.id)} className="inline-flex rounded-full border border-wh-navy px-4 py-2 text-sm font-semibold">Export availability (.ics)</a><p className="text-xs text-wh-muted">Download a private 365-day snapshot of unavailable nights for your calendar. Import it manually in another platform; this is not automatic synchronization. No guest details are included.</p></div>}
-              {appMode==='connected' && <CalendarImport key={activeCalProp.id} propertyId={activeCalProp.id}/>}
+              {appMode==='connected' && <CalendarSubscription key={activeCalProp.id} propertyId={activeCalProp.id}/>}
+              {appMode==='connected' && <CalendarImport key={'import-'+activeCalProp.id} propertyId={activeCalProp.id}/>}
               {appMode==='connected' && <form className="border border-wh-border rounded-2xl p-4 flex flex-wrap items-end gap-3" onSubmit={e=>e.preventDefault()}>
                 <label className="text-xs font-semibold space-y-1"><span>From</span><input aria-label="Range start" type="date" min={getTodayIsoInTimezone(activeCalProp.timezone)} value={rangeStart} onChange={e=>setRangeStart(e.target.value)} className="block border border-wh-border rounded-lg px-3 py-2"/></label>
                 <label className="text-xs font-semibold space-y-1"><span>Until (exclusive)</span><input aria-label="Range end" type="date" min={rangeStart || getTodayIsoInTimezone(activeCalProp.timezone)} value={rangeEnd} onChange={e=>setRangeEnd(e.target.value)} className="block border border-wh-border rounded-lg px-3 py-2"/></label>
