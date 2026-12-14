@@ -352,3 +352,13 @@ test('remote calendar allowlist rejects SSRF and credential tricks',()=>{
  for(const ip of ['127.0.0.1','10.2.3.4','172.16.0.1','192.168.1.2','169.254.169.254','100.64.0.1','192.0.2.1','198.51.100.1','203.0.113.1','224.1.1.1','::1'])assert.equal(isPublicIPv4(ip),false);
  assert.equal(isPublicIPv4('8.8.8.8'),true);
 });
+
+import {encryptCalendarUrl,decryptCalendarUrl} from './calendar-job-crypto';
+test('calendar credentials are encrypted and bound to property',()=>{
+ const key='a'.repeat(64),url='https://www.airbnb.com/calendar/ical/12345.ics?s=example123';
+ const encrypted=encryptCalendarUrl(url,'property-a',key);
+ assert.ok(!encrypted.includes('example123'));
+ assert.equal(decryptCalendarUrl(encrypted,'property-a',key),url);
+ assert.throws(()=>decryptCalendarUrl(encrypted,'property-b',key));
+ assert.throws(()=>decryptCalendarUrl(encrypted,'property-a','b'.repeat(64)));
+});
