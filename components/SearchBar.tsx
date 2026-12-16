@@ -102,8 +102,8 @@ export function SearchBar({
       {/* Desktop full pill search bar */}
       <form
         onSubmit={submitSearch}
-        className={`hidden lg:flex items-center bg-wh-white border border-wh-border rounded-xl w-full max-w-[1160px] mx-auto ${
-          variant === 'hero' ? 'bg-wh-cream/30' : ''
+        className={`hidden lg:flex items-center bg-wh-white border border-wh-border w-full max-w-[1160px] mx-auto ${
+          variant === 'hero' ? 'rounded-full shadow-xl ps-3 pe-1' : 'rounded-xl'
         }`}
       >
         {/* Destination */}
@@ -338,7 +338,7 @@ export function SearchBar({
         <div className="pe-2 py-2 shrink-0">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-wh-coral hover:bg-wh-coral-hover text-wh-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Search className="w-4 h-4" />
             <span>{t('searchButton')}</span>
@@ -351,7 +351,7 @@ export function SearchBar({
         <button
           type="button"
           onClick={() => setMobileModalOpen(true)}
-          className="w-full flex items-center gap-3 bg-wh-white border border-wh-border rounded-xl px-4 py-3 text-start"
+          className="w-full flex items-center gap-3 bg-wh-white border border-wh-border rounded-full shadow-md px-4 py-3 text-start"
         >
           <span className="w-9 h-9 rounded-full bg-wh-coral text-wh-white flex items-center justify-center shrink-0">
             <Search className="w-4 h-4" />

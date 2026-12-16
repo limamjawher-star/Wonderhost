@@ -1,3 +1,4 @@
+import { isTrustedMutationOrigin, isUuid } from '@/lib/request-validation';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireRole } from '@/lib/auth/guards';
@@ -29,9 +30,12 @@ export async function PATCH(
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status, headers: privateHeaders });
   }
+  if (!isTrustedMutationOrigin(request)) {
+    return NextResponse.json({ error: 'Forbidden origin', code: 'FORBIDDEN_ORIGIN' }, { status: 403, headers: privateHeaders });
+  }
 
   const { id } = await context.params;
-  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
+  if (!isUuid(id)) {
     return NextResponse.json({ error: 'Invalid property UUID', code: 'INVALID_ID' }, { status: 400, headers: privateHeaders });
   }
 

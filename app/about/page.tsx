@@ -18,7 +18,7 @@ export default function AboutPage() {
         </h1>
       </div>
       <p className="text-sm sm:text-base text-wh-navy leading-relaxed">
-        WonderHost is an Tunisia-focused vacation rental marketplace and host workspace. It connects local travelers and Tunisians living abroad with villas, chalets, guesthouses and apartments in Tunisia.
+        WonderHost is a Tunisia-focused vacation rental marketplace and host workspace. It connects local travelers and Tunisians living abroad with villas, chalets, guesthouses and apartments in Tunisia.
       </p>
       <p className="text-sm text-wh-muted leading-relaxed">
         This is an internal test. Demo data is fictional; connected test records can be stored remotely. Payments and real stays are not enabled.

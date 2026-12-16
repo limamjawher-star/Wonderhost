@@ -427,7 +427,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
     displayMonthDate.getUTCFullYear(),
     displayMonthDate.getUTCMonth()
   );
-  const monthLabel = displayMonthDate.toLocaleDateString('en-US', {
+  const monthLabel = displayMonthDate.toLocaleDateString(locale === 'ar' ? 'ar-TN' : locale, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
@@ -894,7 +894,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
 
             {/* Interactive Availability Calendar */}
             <section className="space-y-4 pb-6 border-b border-wh-border">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="font-serif-display text-2xl font-semibold text-wh-navy flex items-center gap-2">
                   <Calendar className="w-5 h-5 text-wh-coral" />
                   <span>{t('availabilityTitle')}</span>
@@ -902,29 +902,30 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    aria-label="Previous month"
+                    disabled={calMonthOffset === 0}
+                    aria-label={t('previousMonth')}
                     onClick={() => setCalMonthOffset((m) => Math.max(0, m - 1))}
                     className="w-8 h-8 rounded-full border border-wh-border flex items-center justify-center text-wh-navy hover:bg-wh-cream"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="rtl:rotate-180 w-4 h-4" />
                   </button>
                   <span className="text-sm font-semibold text-wh-navy min-w-[130px] text-center">
                     {monthLabel}
                   </span>
                   <button
                     type="button"
-                    aria-label="Next month"
+                    aria-label={t('nextMonth')}
                     onClick={() => setCalMonthOffset((m) => m + 1)}
                     className="w-8 h-8 rounded-full border border-wh-border flex items-center justify-center text-wh-navy hover:bg-wh-cream"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="rtl:rotate-180 w-4 h-4" />
                   </button>
                 </div>
               </div>
 
               <div className="border border-wh-border rounded-2xl p-4">
                 <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-wh-muted pb-2">
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                  {Array.from({length:7}, (_, i) => new Date(2024, 0, 7+i).toLocaleDateString(locale === 'ar' ? 'ar-TN' : locale, {weekday:'short'})).map((d) => (
                     <div key={d}>{d}</div>
                   ))}
                 </div>

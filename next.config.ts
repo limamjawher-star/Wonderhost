@@ -1,5 +1,4 @@
 import type {NextConfig} from 'next';
-import { TUNISIA_EDITORIAL_PATHS } from './config/tunisia-editorial';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -9,7 +8,6 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
-      ...TUNISIA_EDITORIAL_PATHS.map(pathname=>({protocol:'https' as const,hostname:'upload.wikimedia.org',port:'',pathname,search:''})),
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',

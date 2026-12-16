@@ -67,3 +67,23 @@ Adds database notification/support/review moderation, administrator-only account
 Search and favorites now support selecting up to three published stays, comparing original-currency prices, date-specific estimates, capacity, reviews, cancellation and amenities. Selection is page-local and only uses current visible published inventory. Comparison is not a booking guarantee. EN/FR/AR controls included. Loading and connected catalog error states distinguish initial loading from genuinely empty results. No homepage redesign or new dependencies.
 
 Search and comparison links now retain validated date and guest selection into the booking form, including return after sign-in. Invalid date ranges are discarded. Property detail distinguishes loading from not-found. No new dependencies.
+
+## Editorial refresh and pilot verification
+
+The homepage uses the existing villa photograph and four locally served CC0
+destination images. Source links and credit information remain in
+`config/tunisia-editorial.ts`. Sample stays are identified in their metadata.
+The request-only pilot keeps payments and payouts disabled.
+
+Run `bun test lib/security.test.ts` for request validation regressions.
+Against a production demo build at 127.0.0.1:3000, use
+`node scripts/verify-responsive.mjs` with the same PLAYWRIGHT_MODULE setting
+as the other browser suites. This checks route rendering, JS errors and
+horizontal overflow in English and Arabic. Connected CI uses disposable
+local Supabase fixtures. A deployed release must independently report
+the matching revision through /api/health.
+
+Demo galleries and host avatars use optimized local versions of the existing
+Unsplash images. Each name in public/images/demo maps to its original URL
+at https://images.unsplash.com/ followed by the filename without .jpg.
+These assets are illustrative and are never attached to real host listings.

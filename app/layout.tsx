@@ -10,7 +10,7 @@ import { Footer } from '@/components/Footer';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { ToastRegion } from '@/components/ToastRegion';
 
-export const viewport: Viewport = { themeColor: '#123E3A' };
+export const viewport: Viewport = { themeColor: '#18202C' };
 
 export const metadata: Metadata = {
   metadataBase: configuredSiteOrigin(),

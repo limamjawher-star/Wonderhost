@@ -20,7 +20,7 @@ import {
 import { CURRENCY_LIST } from '@/config/platform';
 import type { CurrencyCode, Locale, Reservation } from '@/data/types';
 import { SEED_USERS, useApp } from '@/i18n/context';
-import { matchesGuest } from '@/lib/local-access';
+import { canSeeNotification, matchesGuest } from '@/lib/local-access';
 import { isReservationEligibleForReview } from '@/lib/reservations';
 import { reviewSubmissionSchema } from '@/lib/schemas';
 
@@ -73,8 +73,8 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
   const [reviewError, setReviewError] = useState('');
 
   const [hostModalOpen, setHostModalOpen] = useState(false);
-  const [hostCity, setHostCity] = useState('Lisbon');
-  const [hostCountry, setHostCountry] = useState('Portugal');
+  const [hostCity, setHostCity] = useState('Tunis');
+  const [hostCountry, setHostCountry] = useState('Tunisia');
   const [hostBio, setHostBio] = useState('');
 
   const [replyText, setReplyText] = useState('');
@@ -104,12 +104,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
 
   const userNotifications = useMemo(() => {
     if (!user) return [];
-    return notifications.filter(
-      (n) =>
-        n.roleTarget === 'all' ||
-        (n.roleTarget === 'traveler' && (!n.userId || n.userId === user.id)) ||
-        (user.hostId && n.roleTarget === 'host' && (!n.hostId || n.hostId === user.hostId))
-    );
+    return notifications.filter(n => canSeeNotification(n, user));
   }, [notifications, user]);
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -250,6 +245,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
     );
   };
 
+  if (!hydrated) return <div role="status" className="mx-auto my-12 max-w-4xl p-8 bg-wh-cream rounded-xl">{t('navAccount')}…</div>;
   return (
     <div className="wh-workspace max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-10 min-h-[70vh]">
       {/* Mode-aware Auth Banner */}
@@ -666,7 +662,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
                 />
               </label>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold text-wh-navy">Language</span>
                   <select
@@ -964,7 +960,7 @@ export function AccountClient({ initialTab = 'overview' }: { initialTab?: TabId 
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-wh-navy">City</span>
                 <input

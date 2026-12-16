@@ -1,3 +1,4 @@
+import { isTrustedMutationOrigin, isUuid } from '@/lib/request-validation';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getServerAuthContext } from '@/lib/auth/guards';
 import { createMarketplaceRepository } from '@/lib/repositories';
@@ -27,6 +28,9 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status, headers: privateHeaders });
   }
+  if (!isTrustedMutationOrigin(request)) {
+    return NextResponse.json({ error: 'Forbidden origin', code: 'FORBIDDEN_ORIGIN' }, { status: 403, headers: privateHeaders });
+  }
 
   let body: unknown;
   try {
@@ -44,6 +48,10 @@ export async function POST(request: NextRequest) {
 
   if (!propertyId) {
     return NextResponse.json({ error: 'propertyId is required', code: 'MISSING_PROPERTY' }, { status: 400, headers: privateHeaders });
+  }
+
+  if (!isUuid(propertyId)) {
+    return NextResponse.json({ error: 'Invalid property UUID', code: 'INVALID_PROPERTY' }, { status: 400, headers: privateHeaders });
   }
 
   const parsed = bookingRequestSchema.safeParse(record);
