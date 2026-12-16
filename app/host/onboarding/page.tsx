@@ -16,7 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { AMENITIES, PROPERTY_CATEGORIES } from '@/config/platform';
-import { majorToMinor, minorToMajor } from '@/lib/currency';
+import { nativeMoney } from '@/lib/host-report';
+import { majorToMinor } from '@/lib/currency';
 import { TUNISIA_DESTINATIONS, TUNISIA_GOVERNORATES, isTunisiaStay } from '@/config/tunisia-market';
 import type { AmenityKey, Property, PropertyCategory, SeasonalRate } from '@/data/types';
 import { useApp } from '@/i18n/context';
@@ -103,6 +104,7 @@ const STEP_LABELS = [
 export default function HostOnboardingPage() {
   const {
     t,
+    locale,
     submitHostProperty,
     hydrated,
     appMode,
@@ -439,7 +441,7 @@ export default function HostOnboardingPage() {
                 className="w-full px-3.5 py-2.5 rounded-xl border border-wh-border text-sm"
               />
             </label>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-wh-navy">Bedrooms</span>
                 <input
@@ -828,8 +830,7 @@ export default function HostOnboardingPage() {
                       className="flex items-center justify-between text-xs bg-wh-white border border-wh-border rounded-xl px-3 py-2"
                     >
                       <span>
-                        <strong>{sr.label}</strong> ({sr.startDate} → {sr.endDate}) · $
-                        {minorToMajor(sr.nightlyMinor,'TND').toFixed(3)}/night
+                        <strong>{sr.label}</strong> ({sr.startDate} → {sr.endDate}) · {nativeMoney(sr.nightlyMinor, 'TND', locale)} {t('perNight')}
                       </span>
                       <button
                         type="button"

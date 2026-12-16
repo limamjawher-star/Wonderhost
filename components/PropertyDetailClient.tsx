@@ -427,7 +427,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
     displayMonthDate.getUTCFullYear(),
     displayMonthDate.getUTCMonth()
   );
-  const monthLabel = displayMonthDate.toLocaleDateString('en-US', {
+  const monthLabel = displayMonthDate.toLocaleDateString(locale === 'ar' ? 'ar-TN' : locale, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
@@ -906,7 +906,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
                     onClick={() => setCalMonthOffset((m) => Math.max(0, m - 1))}
                     className="w-8 h-8 rounded-full border border-wh-border flex items-center justify-center text-wh-navy hover:bg-wh-cream"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="rtl:rotate-180 w-4 h-4" />
                   </button>
                   <span className="text-sm font-semibold text-wh-navy min-w-[130px] text-center">
                     {monthLabel}
@@ -917,14 +917,14 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
                     onClick={() => setCalMonthOffset((m) => m + 1)}
                     className="w-8 h-8 rounded-full border border-wh-border flex items-center justify-center text-wh-navy hover:bg-wh-cream"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="rtl:rotate-180 w-4 h-4" />
                   </button>
                 </div>
               </div>
 
               <div className="border border-wh-border rounded-2xl p-4">
                 <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-wh-muted pb-2">
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                  {Array.from({length:7}, (_, i) => new Date(2024, 0, 7+i).toLocaleDateString(locale === 'ar' ? 'ar-TN' : locale, {weekday:'short'})).map((d) => (
                     <div key={d}>{d}</div>
                   ))}
                 </div>

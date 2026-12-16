@@ -98,6 +98,7 @@ export interface Dictionary {
   catalogUnavailable:string;
   moreDestinations:string;
   fewerDestinations:string;
+  invalidListingPhoto: string;
   photoCredits:string;
   stayTotalEstimate:string;
   stayTotalUnavailable:string;
@@ -409,6 +410,7 @@ const en: Dictionary = {
   catalogUnavailable: "The catalog is temporarily unavailable.",
   moreDestinations: "Explore all destinations",
   fewerDestinations: "Show fewer destinations",
+  invalidListingPhoto: "Enter a valid photo URL.",
   photoCredits: "Destination photography credits",
   stayTotalEstimate: "Estimated total · {count} nights, including fees and estimated taxes",
   stayTotalUnavailable: "Select available dates on the stay page for a total.",
@@ -712,6 +714,7 @@ const fr: Dictionary = {
   catalogUnavailable: "Le catalogue est temporairement indisponible.",
   moreDestinations: "Explorer toutes les destinations",
   fewerDestinations: "Afficher moins de destinations",
+  invalidListingPhoto: "Saisissez une adresse de photo valide.",
   photoCredits: "Crédits des photographies",
   stayTotalEstimate: "Total estimé · {count} nuits, frais et taxes estimées inclus",
   stayTotalUnavailable: "Sélectionnez des dates disponibles pour obtenir le total.",
@@ -1015,6 +1018,7 @@ const ar: Dictionary = {
   catalogUnavailable: "الكتالوج غير متاح مؤقتاً.",
   moreDestinations: "استكشف جميع الوجهات",
   fewerDestinations: "عرض وجهات أقل",
+  invalidListingPhoto: "أدخل رابط صورة صالحًا.",
   photoCredits: "حقوق صور الوجهات",
   stayTotalEstimate: "المجموع التقديري · {count} ليلة، شامل الرسوم والضرائب التقديرية",
   stayTotalUnavailable: "اختر تواريخ متاحة في صفحة الإقامة لمعرفة المجموع.",

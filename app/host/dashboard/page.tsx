@@ -41,7 +41,7 @@ import { eachNight, getTodayIsoInTimezone } from '@/lib/dates';
 import { CalendarSubscription } from '@/components/CalendarSubscription';
 import { CalendarImport } from '@/components/CalendarImport';
 import { mayTransitionLocalReservation } from '@/lib/local-access';
-import { listingSubmissionError } from '@/lib/schemas';
+import { isListingPhoto, listingSubmissionError } from '@/lib/schemas';
 import { majorToMinor, minorToMajor } from '@/lib/currency';
 import { processAndStoreLocalPhoto } from '@/lib/indexeddb';
 import { movePhoto, removePhotoAt, setCoverPhoto } from '@/lib/photos';
@@ -293,7 +293,7 @@ export default function HostDashboardPage() {
   const month = displayMonth.getUTCMonth();
   const firstWeekday = displayMonth.getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const monthTitle = displayMonth.toLocaleDateString('en-US', {
+  const monthTitle = displayMonth.toLocaleDateString(locale === 'ar' ? 'ar-TN' : locale, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
@@ -430,7 +430,7 @@ export default function HostDashboardPage() {
         <div className="lg:col-span-9 space-y-6">
           {section === 'overview' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 <div className="rounded-2xl border border-wh-border p-5">
                   <div className="text-xs text-wh-muted">Properties</div>
                   <div className="text-2xl font-bold text-wh-navy tabular-nums mt-1">
@@ -763,7 +763,7 @@ export default function HostDashboardPage() {
                     onClick={() => setCalMonthOffset((m) => Math.max(0, m - 1))}
                     className="w-9 h-9 rounded-full border border-wh-border flex items-center justify-center cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="rtl:rotate-180 w-4 h-4" />
                   </button>
                   <span className="font-semibold text-sm text-wh-navy">{monthTitle}</span>
                   <button
@@ -772,12 +772,12 @@ export default function HostDashboardPage() {
                     onClick={() => setCalMonthOffset((m) => Math.min(12,m + 1))}
                     className="w-9 h-9 rounded-full border border-wh-border flex items-center justify-center cursor-pointer"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="rtl:rotate-180 w-4 h-4" />
                   </button>
                 </div>
 
                 <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-wh-muted">
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                  {Array.from({length:7}, (_, i) => new Date(2024, 0, 7+i).toLocaleDateString(locale === 'ar' ? 'ar-TN' : locale, {weekday:'short'})).map((d) => (
                     <div key={d}>{d}</div>
                   ))}
                 </div>
@@ -854,7 +854,7 @@ export default function HostDashboardPage() {
                 <label className="text-xs font-semibold">Report month <input aria-label="Report month" type="month" min="2000-01" max="2100-12" value={reportMonth} onChange={e=>setReportMonth(e.target.value)} className="ms-2 border border-wh-border rounded-xl px-3 py-2"/></label>
               </div>
               {report && <>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                   {[['Booked nights',report.booked],['Calendar capacity',report.capacity],['Calendar occupancy',report.occupancy+'%']].map(([label,value])=><div key={label} className="rounded-2xl border border-wh-border p-4"><p className="text-xs text-wh-muted">{label}</p><p className="text-2xl font-bold text-wh-navy tabular-nums">{value}</p></div>)}
                 </div>
                 <p className="text-xs text-wh-muted">Occupancy uses all calendar nights for the current non-archived portfolio, including manually blocked nights. Historical inventory changes are not reconstructed.</p>
@@ -1350,7 +1350,7 @@ export default function HostDashboardPage() {
                     />
                   </label>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label className="block space-y-1">
                       <span className="text-xs font-semibold text-wh-navy">City</span>
                       <input
@@ -1494,7 +1494,7 @@ export default function HostDashboardPage() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold text-wh-navy">City</span>
                   <input
@@ -1524,7 +1524,7 @@ export default function HostDashboardPage() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 <label className="block space-y-1">
                   <span className="text-[11px] font-semibold text-wh-navy">Beds</span>
                   <input
@@ -1639,9 +1639,10 @@ export default function HostDashboardPage() {
               {/* Photo Manager */}
               <div className="space-y-3 pt-2 border-t border-wh-border">
                 <div className="text-xs font-semibold text-wh-navy">
-                  Photos ({editImages.length})
+                  Photos ({editImages.length}/20)
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {appMode !== 'connected' && editImages.length < 20 && <>
                   <input
                     type="url"
                     value={editPhotoUrl}
@@ -1652,24 +1653,28 @@ export default function HostDashboardPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (!editPhotoUrl.trim()) return;
+                      if (!isListingPhoto(editPhotoUrl.trim())) {
+                        pushToast(t('invalidListingPhoto'), 'error');
+                        return;
+                      }
                       setEditImages((prev) => [...prev, editPhotoUrl.trim()]);
                       setEditPhotoUrl('');
                     }}
                     className="px-3.5 py-2 rounded-xl bg-wh-navy text-wh-white text-xs font-semibold cursor-pointer"
                   >
                     Add URL
-                  </button>
+                  </button></>}
                   <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-wh-border bg-wh-cream text-xs font-semibold text-wh-navy cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{editPhotoBusy ? 'Uploading...' : 'Upload'}</span>
                     <input
                       type="file"
+                      disabled={editPhotoBusy || editImages.length >= 20}
                       accept="image/jpeg,image/png,image/webp"
                       className="hidden"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
-                        if (!file) return;
+                        if (!file || editPhotoBusy || editImages.length >= 20) return;
                         setEditPhotoBusy(true);
                         const res = await processAndStoreLocalPhoto(file, 'property');
                         setEditPhotoBusy(false);
@@ -1677,7 +1682,7 @@ export default function HostDashboardPage() {
                           pushToast(res.error, 'error');
                           return;
                         }
-                        setEditImages((prev) => [...prev, res.dataUrl]);
+                        setEditImages((prev) => prev.length < 20 ? [...prev, res.dataUrl] : prev);
                         e.target.value = '';
                       }}
                     />
@@ -1754,7 +1759,7 @@ export default function HostDashboardPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  if (!editTitle.trim() || editImages.length === 0) {
+                  if (!editTitle.trim() || editImages.length === 0 || editImages.length > 20) {
                     pushToast('Title and at least one photo are required.', 'error');
                     return;
                   }

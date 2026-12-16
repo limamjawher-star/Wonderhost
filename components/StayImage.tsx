@@ -13,7 +13,6 @@ import {
   Waves,
 } from 'lucide-react';
 import type { PropertyCategory } from '@/data/types';
-import { TUNISIA_EDITORIAL_PATHS } from '@/config/tunisia-editorial';
 
 export function canUseNextImage(src: string): boolean {
   if (!src) return false;
@@ -25,7 +24,6 @@ export function canUseNextImage(src: string): boolean {
     return (
       parsed.hostname === 'images.unsplash.com' ||
       parsed.hostname === 'picsum.photos' ||
-      (parsed.hostname==='upload.wikimedia.org'&&TUNISIA_EDITORIAL_PATHS.includes(parsed.pathname)&&!parsed.search) ||
       (parsed.hostname.endsWith('.supabase.co') && parsed.pathname.startsWith('/storage/v1/object/public/'))
     );
   } catch {

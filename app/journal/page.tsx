@@ -16,16 +16,16 @@ const STORIES = [
     href: '/search?destination=Ain%20Draham',
   },
   {
-    title: 'Plan a family getaway on the Cap Bon coast',
-    region: 'Nabeul, Tunisia',
-    image: '',
-    excerpt: 'Explore the coastal towns of Hammamet, Nabeul and Kelibia and plan your next family stay.',
-    href: '/search?destination=Nabeul',
+    title: 'Plan a family getaway on the Monastir coast',
+    region: 'Monastir, Tunisia',
+    image: '/images/editorial/monastir.jpg',
+    excerpt: 'Explore the coastal towns of Monastir and Mahdia and plan your next family stay.',
+    href: '/search?destination=Monastir',
   },
   {
     title: 'Coming home to Djerba',
     region: 'Medenine, Tunisia',
-    image: '',
+    image: '/images/editorial/djerba.jpg',
     excerpt: 'Plan a return to the island with family, from quiet guesthouses to longer holiday stays.',
     href: '/search?destination=Djerba',
   },
@@ -44,11 +44,11 @@ export default function JournalPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {STORIES.map((story) => (
+        {STORIES.map((story, index) => (
           <Link key={story.title} href={story.href} className="group space-y-3 block">
             <div className="rounded-xl overflow-hidden bg-wh-cream">
               <StayImage
-                src={story.image}
+                src={story.image} priority={index === 0}
                 alt={story.title}
                 category="villa"
                 aspectClass="aspect-[4/3]"

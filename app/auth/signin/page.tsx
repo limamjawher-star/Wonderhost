@@ -328,7 +328,7 @@ function SignInFormContent() {
                           type="text"
                           value={city}
                           onChange={(e) => setCity(e.target.value)}
-                          placeholder="Lisbon"
+                          placeholder="Tunis"
                           className="w-full px-3 py-2 rounded-xl border border-wh-border text-sm text-wh-navy"
                         />
                       </label>
@@ -338,7 +338,7 @@ function SignInFormContent() {
                           type="text"
                           value={country}
                           onChange={(e) => setCountry(e.target.value)}
-                          placeholder="Portugal"
+                          placeholder="Tunisia"
                           className="w-full px-3 py-2 rounded-xl border border-wh-border text-sm text-wh-navy"
                         />
                       </label>

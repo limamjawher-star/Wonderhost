@@ -276,7 +276,7 @@ export default function AdminDashboardPage() {
 
         <div className="lg:col-span-9 space-y-6">
           {tab === 'overview' && (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <div className="rounded-2xl border border-wh-border p-5">
                 <div className="text-xs text-wh-muted">Total listings</div>
                 <div className="text-3xl font-bold text-wh-navy tabular-nums mt-1">
@@ -335,11 +335,9 @@ export default function AdminDashboardPage() {
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                         <div className="flex gap-4 items-start">
                           {p.images[0] && (
-                            <img
-                              src={p.images[0]}
-                              alt={p.title}
-                              className="w-24 h-20 rounded-xl object-cover border border-wh-border shrink-0 hidden sm:block"
-                            />
+                            <div className="hidden sm:block w-24 shrink-0 overflow-hidden rounded-xl">
+                              <StayImage src={p.images[0]} alt={p.title} category={p.category} sizes="96px" />
+                            </div>
                           )}
                           <div className="space-y-1">
                             <div className="text-xs font-semibold uppercase text-wh-coral">
@@ -705,7 +703,7 @@ export default function AdminDashboardPage() {
                     <div className="font-serif-display text-2xl font-bold text-wh-navy">
                       {plan.name}
                     </div>
-                    <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <label className="block space-y-1">
                         <span className="font-semibold text-wh-navy">Commission (%)</span>
                         <input

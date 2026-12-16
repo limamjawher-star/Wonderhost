@@ -112,10 +112,13 @@ export function assertConnectedEnv(): SupabaseEnvConfig {
 }
 
 export function isSafeInternalRedirectPath(candidate: string | null | undefined): string {
-  if (!candidate) return '/account';
+  if (!candidate || Array.from(candidate).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return '/account';
   const trimmed = candidate.trim();
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
     return '/account';
   }
+  const base = 'https://internal.invalid';
+  const parsed = new URL(trimmed, base);
+  if (parsed.origin !== base || parsed.pathname.startsWith('//')) return '/account';
   return trimmed;
 }
