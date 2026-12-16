@@ -760,6 +760,8 @@ export default function HostDashboardPage() {
                 <div className="flex items-center justify-between">
                   <button
                     type="button"
+                    disabled={calMonthOffset === 0}
+                    aria-label={t('previousMonth')}
                     onClick={() => setCalMonthOffset((m) => Math.max(0, m - 1))}
                     className="w-9 h-9 rounded-full border border-wh-border flex items-center justify-center cursor-pointer"
                   >
@@ -768,6 +770,7 @@ export default function HostDashboardPage() {
                   <span className="font-semibold text-sm text-wh-navy">{monthTitle}</span>
                   <button
                     type="button"
+                    aria-label={t('nextMonth')}
                     disabled={calMonthOffset>=12}
                     onClick={() => setCalMonthOffset((m) => Math.min(12,m + 1))}
                     className="w-9 h-9 rounded-full border border-wh-border flex items-center justify-center cursor-pointer"

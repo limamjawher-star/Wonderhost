@@ -894,7 +894,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
 
             {/* Interactive Availability Calendar */}
             <section className="space-y-4 pb-6 border-b border-wh-border">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="font-serif-display text-2xl font-semibold text-wh-navy flex items-center gap-2">
                   <Calendar className="w-5 h-5 text-wh-coral" />
                   <span>{t('availabilityTitle')}</span>
@@ -902,7 +902,8 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    aria-label="Previous month"
+                    disabled={calMonthOffset === 0}
+                    aria-label={t('previousMonth')}
                     onClick={() => setCalMonthOffset((m) => Math.max(0, m - 1))}
                     className="w-8 h-8 rounded-full border border-wh-border flex items-center justify-center text-wh-navy hover:bg-wh-cream"
                   >
@@ -913,7 +914,7 @@ export function PropertyDetailClient({ slug,initialTrip }: { slug: string;initia
                   </span>
                   <button
                     type="button"
-                    aria-label="Next month"
+                    aria-label={t('nextMonth')}
                     onClick={() => setCalMonthOffset((m) => m + 1)}
                     className="w-8 h-8 rounded-full border border-wh-border flex items-center justify-center text-wh-navy hover:bg-wh-cream"
                   >

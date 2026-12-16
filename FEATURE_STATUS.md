@@ -82,3 +82,8 @@ as the other browser suites. This checks route rendering, JS errors and
 horizontal overflow in English and Arabic. Connected CI uses disposable
 local Supabase fixtures. A deployed release must independently report
 the matching revision through /api/health.
+
+Demo galleries and host avatars use optimized local versions of the existing
+Unsplash images. Each name in public/images/demo maps to its original URL
+at https://images.unsplash.com/ followed by the filename without .jpg.
+These assets are illustrative and are never attached to real host listings.
